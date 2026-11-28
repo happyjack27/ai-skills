@@ -16,8 +16,9 @@ Standards that apply across all programming skill folders.
   If required facts still cannot be verified, report the precise blocker and stop
   the dependent change rather than filling the gap with a guess.
 - Validate the exact requirement and observable result, including types, output
-  shape, encoding, edge cases, and measurable limits. Compilation alone, a proxy
-  check, or a test built from the same unverified assumption does not prove correctness.
+  shape, encoding, edge cases, and measurable limits. Compilation or static
+  inspection alone, a proxy check of an intermediate artifact, or a test built
+  from the same unverified assumption does not prove the required behavior.
 - Claim only what the evidence establishes. State validation not performed and
   remaining limitations. In code, "close enough" is not correct.
 
@@ -30,7 +31,8 @@ Standards that apply across all programming skill folders.
 ## Code Style
 
 - Indent with spaces (4 for Python/Java/JS, 2 for JSON/YAML/HTML).
-- Aim for a 120-character line length; treat it as a preference, not a hard limit. Break lines when it improves readability, not just to meet a count.
+- Aim for a 120-character line length; treat it as a preference, not a hard limit.
+  Break lines when it improves readability, not just to meet a count.
 - One blank line between logical blocks; two between top-level definitions.
 - Remove trailing whitespace.
 

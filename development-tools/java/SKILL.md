@@ -5,11 +5,9 @@ description: 'Use for Java development: JDBC and connection handling, RMI server
 
 # Java Skill
 
-> **TODO:** Fill in this file using `shared/SKILL-template.md` as a guide.
-
 ## Purpose
 
-_Describe what this skill helps an AI do._
+Help write, debug, and modernize Java code using Java-specific APIs and runtime behavior.
 
 ## Gotchas
 
@@ -26,13 +24,9 @@ _Describe what this skill helps an AI do._
   Java 1.4/5. When reviewing or writing a regex with `(?!...)`/`(?=...)` right after
   a greedy repetition, always test the "should be rejected" case explicitly — a test
   suite that only checks "should be accepted" cases will miss this class of bug.
-  Found in `DPW_Includes_DataServer_MSSQL/src/util/sqlParsing/Checker.java`
-  (`castConcatRightOperands`), 2026-08-05.
-- **No local JDK on this dev machine** — only a bare JRE (Eclipse Adoptium
-  `jre-8...`, `java.exe` present, no `javac.exe`). Can't compile/run Java test
-  harnesses locally. When verifying Java logic without a compiler, port pure
-  string/regex functions to Python's `re` module (equivalent semantics for typical
-  constructs) and test there instead of assuming source-review-only is sufficient.
+  When testing a Java regex, run it with the target Java runtime and include a
+  case that must be rejected; another language's regex engine is not proof of
+  Java behavior.
 
 ## Related Skills
 

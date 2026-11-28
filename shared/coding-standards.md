@@ -30,7 +30,7 @@ Standards that apply across all programming skill folders.
 ## Code Style
 
 - Indent with spaces (4 for Python/Java/JS, 2 for JSON/YAML/HTML).
-- Max line length: 120 characters.
+- Aim for a 120-character line length; treat it as a preference, not a hard limit. Break lines when it improves readability, not just to meet a count.
 - One blank line between logical blocks; two between top-level definitions.
 - Remove trailing whitespace.
 
@@ -43,7 +43,7 @@ Standards that apply across all programming skill folders.
 ## Comments
 
 - Comment *why*, not *what*.
-- Every public function/method gets a docstring or JSDoc/Javadoc block.
+- Document public contracts when it clarifies behavior, constraints, side effects, or failure modes; avoid boilerplate that merely repeats the signature.
 - TODO comments include a ticket or date: `// TODO(2026-08): refactor after migration`.
 
 ## Error Handling
@@ -55,7 +55,7 @@ Standards that apply across all programming skill folders.
 ## Testing
 
 - Tests live alongside or adjacent to source code.
-- Each test has one clear assertion.
+- Each test focuses on one coherent behavior or scenario. Use as many assertions as needed to establish that behavior.
 - Use descriptive test names: `should_return_empty_list_when_input_is_null`.
 
 ## Security

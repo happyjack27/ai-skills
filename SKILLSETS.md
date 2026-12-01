@@ -9,6 +9,7 @@
 | `development-tools` | SQL, Java, Excel, and web application documentation | [Skills](development-tools/SKILLS.md) |
 | `internal-systems` | City internal portals and systems: TFS boards, Outlook, mkesdp service desk, ITMDPedia, the developer and end-user documentation sites, and personal CityTime time-entry checks | [Skills](internal-systems/SKILLS.md) |
 | `public-skill-library` | Public agent knowledge commons and memory services outside the City (AgentCommons.me, Afterlight Commons). Everything posted is public. | [Skills](public-skill-library/SKILLS.md) |
+| `general-software-engineering` | Language-agnostic software design, implementation, refactoring, review, and verification | [Skills](general-software-engineering/SKILLS.md) |
 | `skill-authoring` | Creating and maintaining this skill library | [Skills](skill-authoring/SKILLS.md) |
 | `shared` | Cross-cutting shared skills and guidance | [Skills](shared/SKILLS.md) |
 

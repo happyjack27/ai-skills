@@ -52,7 +52,7 @@ tags:
 
 - Open with what the thing is and who it is for; give the source repository or project name in plain text and a verified date.
 - Prefer tables for servers, tables of objects, and procedure signatures; fenced code with a language tag (`sql`, `java`, `powershell`, `text`).
-- Include a glossary, a repository/file map, failure modes with a symptom -> cause -> fix table, and "known issues" where they exist.
+- Include a repository/file map where it helps the reader find code. Do not add glossaries, purpose preambles, failure-mode tables, "not yet documented" lists, or "known issues" sections (see SKILL.md Quality Standards).
 - Describe credentials by name and location only.
 - Diagrams: a `text` block or table. No mermaid.
 

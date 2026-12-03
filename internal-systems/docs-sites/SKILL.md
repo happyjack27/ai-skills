@@ -73,6 +73,8 @@ Help an AI add or change Markdown pages on the two internal documentation sites 
 - Use tables, numbered steps, and language-tagged code blocks (`text` for diagrams). Do not use mermaid: the viewer does not render it.
 - End-user pages show each screen they describe as an annotated capture (boxes, circles, numbered labels, arrows) taken from a practice copy with no real data. Capture only the controls the page explains; redo any picture with clipped labels or misplaced arrows.
 - Keep one topic folder per subject with an `index.md` that lists every page; give pages unique, specific titles so search finds them.
+- **No filler.** Do not add a glossary, a "What is this for?" or purpose preamble, a contents list, a "Failure modes" table, a "Not yet documented" list, or a "Known issues" section. Start with the procedure or facts the reader needs. Keep only sections that carry a step, a path, or a check. Shorter pages are the goal.
+- **Keep pages concise.** Target one screen of procedure. Use numbered steps and tables; cut any sentence that only explains why the process exists, repeats an earlier line, or describes what the page does not cover. Do not restate a source email in the page body; cite its date in one line.
 
 ## Common Mistakes
 

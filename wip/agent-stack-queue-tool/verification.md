@@ -32,11 +32,12 @@ Record these observations before choosing any default worker limit.
 
 ## Current coverage
 
-Run the insertion and CLI checks from the repository root:
+Run the insertion, Markdown, readiness, and CLI checks from the repository root:
 
 ```sh
-node --test wip/agent-stack-queue-tool/queue.test.mjs
+node --test wip/agent-stack-queue-tool/*.test.mjs
 ```
 
-The current CLI operates on JSON snapshots. Markdown, claim recovery, the
-complex-work fixture, and MCP still need executable checks as they land.
+The read-only CLI fixture exercises a blocked parallel branch, explicit
+independent work, and a join before dependent work. Claim recovery, actual
+retirement, the full complex-work fixture, and MCP still need executable checks.

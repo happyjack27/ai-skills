@@ -4,15 +4,29 @@ Work in progress. The [Markdown instructions](../../shared/agent-stack-queue-tre
 define the workflow. The [build task tree](agents/build-task-tree.md) tracks implementation. See the [verification plan](verification.md) for acceptance
 checks and [coordination notes](coordination-notes.md) for design candidates.
 
-The first slice exposes relative insertion as a pure function and a JSON CLI
-using Node.js 22 or newer with no package dependencies. Call it through an
-agent's shell tool. It takes a list snapshot and returns the updated snapshot.
-Live Markdown parsing, work eligibility, checkpoints, claims, and persistence are pending.
+The CLI uses Node.js 22 or newer with no package dependencies. Agents can call
+it through their shell tool. Use `read` and `ready` on the live Markdown tree.
+Use `add` to compute an insertion on a JSON snapshot. File mutations, claims,
+and MCP are pending.
 
 ```sh
+node wip/agent-stack-queue-tool/queue-cli.mjs read tree.md
+node wip/agent-stack-queue-tool/queue-cli.mjs read tree.md Done
+node wip/agent-stack-queue-tool/queue-cli.mjs ready tree.md
 node wip/agent-stack-queue-tool/queue-cli.mjs add < request.json
-node --test wip/agent-stack-queue-tool/queue.test.mjs
+node --test wip/agent-stack-queue-tool/*.test.mjs
 ```
+
+`ready` returns the runnable task IDs, their paths, and a `run` or `verify`
+action. A group with no unfinished children still needs verification before
+its next sibling becomes runnable. Waits and joins are computed from the tree.
+
+Use `<!-- id:task-a -->` to give a task a persistent ID. Existing tasks
+without IDs get temporary IDs from their source position. A later serial
+task can bypass waiting siblings by naming their IDs in
+`<!-- independent-of:task-a,task-b -->`. Keep an empty group's mode with
+`<!-- children:parallel -->` or `<!-- children:serial -->` until verification.
+Mark a waiting task with `[waiting]` and the condition that will unblock it.
 
 Example `request.json` for an empty tree:
 

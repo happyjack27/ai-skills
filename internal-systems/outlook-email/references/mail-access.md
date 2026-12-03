@@ -150,9 +150,16 @@ helpdesk notices; see [reply-draft script](../scripts/new-reply-draft.ps1)):
 
 ```powershell
 $reply = $original.ReplyAll()   # use $original.Reply() only for sender-only replies
-$reply.Body = $approvedText.TrimEnd() + "`r`n`r`n" + $reply.Body
+$reply.HTMLBody = [regex]::Replace($reply.HTMLBody, '<body[^>]*>', { param($m) $m.Value + $insert }, 1)
 $reply.Save()
 ```
+
+Set `$insert` to the approved text as HTML (`[System.Net.WebUtility]::HtmlEncode`
+the text, convert line breaks to `<br>`, and wrap it in `<div>`). Do not assign
+`$reply.Body` on a reply: Outlook reply drafts are HTML, and that assignment
+drops the horizontal separator above the quoted thread. Check that the separator
+count in `HTMLBody` is unchanged after `Save()`. Use `Body` only when
+`BodyFormat` is not `2`.
 
 Build the body from the approved text, not by parsing the existing draft body.
 Outlook's quoted original has no stable delimiter, and an attempt to split it on

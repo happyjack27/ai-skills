@@ -16,9 +16,16 @@ Oracle originals after cutover.
 - **In scope:** the `DatabaseMigration` bookkeeping DB, the `syncTable`/`syncSequence`/`syncDatabase`
   refresh procedures, the Oracle-side `MIGRATIONS` freeze schema, RMI method → target-DB routing,
   and cutover sequencing.
+- **Separate workflow:** this skill covers DPWApps Oracle (`DPWP`) to per-application SQL Server
+  migrations. It does **not** cover CityTime-to-Workday file transfer or the
+  `integration.TableIntegrationRules` / `FROM_WORKDAY_*` / `doTableUpdates` process. That is handled
+  by `citytime-workday/workday-citytime-integration`. Do not apply `syncTable`, `syncDatabase`,
+  `IncrementalSyncConfig`, or Oracle freeze objects to CityTime unless a separate task explicitly
+  verifies that the target database and source are part of the DPWApps migration.
 - **Out of scope:** general SQL authoring (see [`../../development-tools/sql/SKILL.md`](../../development-tools/sql/SKILL.md)), Java servlet
   and RMI server code (see [`../../development-tools/java/SKILL.md`](../../development-tools/java/SKILL.md)), Accela specifics
-  (see [`../../accela-platform/accela/SKILL.md`](../../accela-platform/accela/SKILL.md)).
+  (see [`../../accela-platform/accela/SKILL.md`](../../accela-platform/accela/SKILL.md)), and general
+  Tomcat server configuration (see [`../../shared/tomcat-server-config/SKILL.md`](../../shared/tomcat-server-config/SKILL.md)).
 
 ## When to Use
 
@@ -130,6 +137,18 @@ Three separate switches must agree; see
 2. Repoint any straggler the audit names.
 3. At cutover: `EXEC MIGRATIONS.BLOCK_PKG.FREEZE_DB('RoadLife')`.
 4. Reverse instantly with `UNFREEZE_DB` — freezing is a data change, not DDL.
+
+### Requesting the migration in mkesdp
+
+When a migration needs a DBA ticket in [mkesdp](../../internal-systems/mkesdp-servicedesk/SKILL.md):
+
+1. Request Type: Service Requests. Category: Database. Group: Database Administration.
+2. **Sub Category is required.** The form will not save without it. Choose it before submitting,
+   and check the options on the live form first (`-- Select Sub Category --`).
+3. Keep the Subject and Description short: what is migrated, source and target servers, and the
+   Oracle DPW link for refresh. Do not paste a multi-part plan into the Description.
+4. Read back every field, including Sub Category, and get the requester's approval before submitting.
+5. If the ticket is already submitted and a field is missing, edit the request only when the user asks.
 
 ## Quality Standards
 

@@ -9,6 +9,44 @@ driver and JavaMail/activation JARs. The source contains no JSch, SSH, SFTP, FTP
 remote API client. File transfer is therefore an external deployment concern: the program reads
 and writes folders that are presumably populated or collected by an SFTP service, mount, or job.
 
+#### Verified TE01 SSHFS and cron boundary
+
+TE01 mounts the Workday exchange location using SSHFS:
+
+```text
+sshfs -o password_stdin wkdayxfer@10.240.0.18:/home/wkdayxfer/ /mnt/workday
+```
+
+The mount is initialized from `/etc/rc.local`. `/home/workday/Transfers` is a
+symbolic link to `/mnt/workday`.
+
+The mount contains `FromWorkDay`, `ToWorkDay`, `sql-dev`, `sql-stg`, and
+`sql-itmd`. Environment-specific Java paths resolve below `Transfers`.
+
+The live import cron file `/etc/cron.minutely/cityTimeImports` runs:
+
+```text
+cd /home/workday/bin
+/home/workday/bin/import.sh all
+/home/workday/bin/import.sh all sql-dev
+/home/workday/bin/import.sh all sql-stg
+/home/workday/bin/import.sh all sql-itmd
+```
+
+The live export cron file `/etc/cron.minutely/cityTimeExports` runs:
+
+```text
+cd /home/workday/bin
+/home/workday/bin/export.sh 2025 21 sql-dev
+/home/workday/bin/export.sh 2026 23 sql-stg
+/home/workday/bin/export.sh sql-itmd
+```
+
+The cron entries and mount are external operational boundaries. They are not
+implemented in `DPW_Citytime_Workday_Integration`; that project implements the
+Java file/SQL operations invoked by `/home/workday/bin/import.sh` and
+`/home/workday/bin/export.sh`.
+
 #### Inbound Workday import
 
 `ImportFromWorkday` implements the inbound pipeline:
@@ -86,7 +124,9 @@ The repository does not contain the SFTP transport or job orchestration around t
 program. Specifically, do not claim that the checked-in integration project contains:
 
 - A Workday REST, SOAP, RaaS, Studio, or SFTP client.
-- A scheduler or cron configuration.
+- A scheduler or cron configuration. TE01 `/etc/cron.minutely/cityTimeImports`
+  and `/etc/cron.minutely/cityTimeExports` are now documented as the external
+  live scheduler, but the scripts are outside this source repository.
 - A production-grade outbound export protocol.
 - Automated crew-to-supervisory-organization reconciliation.
 

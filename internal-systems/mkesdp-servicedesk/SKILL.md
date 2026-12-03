@@ -130,10 +130,11 @@ but are never saved to skills or memory.
   overlay ("refresh the page") appears after a size change. Click its refresh action (or
   reload) and then refill, rather than working around it. Do not treat the form reset as a
   failure.
-- **Always fill the email for Kevin (learned 2026-10-28).** Kevin's address is
-  kbaas@milwaukee.gov. The form has a "Work Email" field (`udf_fields-udf_char8`) and an
-  "Emails to Notify" field. Fill both with his address before submitting, and read them back.
-  Do not submit a request with either one empty.
+- **Work Email only, not Emails to Notify (learned 2026-11-17).** When Kevin is the requester,
+  fill "Work Email" (`udf_fields-udf_char8`) with his address and leave "Emails to Notify"
+  (`email_ids_to_notify`) empty. The requester already gets notified, so adding him there sends
+  duplicate emails. Read both back before submitting. Only add "Emails to Notify" when the user names
+  other recipients.
 - **Editing a submitted request (learned 2026-10-28).** Open the details page and click
   "Edit." The form's submit button is "Update Request" at the bottom of the form, not "Save."
   The top-nav "Save" button (`#savepersonalize`) is unrelated. Scroll down and click
@@ -142,25 +143,45 @@ but are never saved to skills or memory.
   may not see the original email or thread. Put the concrete work in the description: the exact
   field and table names, and the action. Do not add research steps for the assignee unless Kevin
   asks for them. Name the fields from the database or ai-memory before submitting.
+- **Keep subject and description concise (learned 2026-11-18).** Use a short subject naming the
+  app/database and requested action. Use a compact description: exact source and target servers/databases,
+  exact objects to move, and the one required verification. Do not add implementation notes, generated
+  procedure lists, code details, or "subsequent app readiness" unless they materially affect DBA scope.
+- **Mandatory concise-draft check before submission (learned 2026-11-18).** Before asking for approval,
+  read the Subject and Description back and judge whether they contain filler, research narration,
+  or internal reasoning. If either is verbose or over-explains, rewrite it from scratch as a shorter
+  assignee-facing request. Never submit merely because the first draft was valid.
+- **Keep subject and description concise (learned 2026-11-18).** Use a short subject naming the
+  app/database and requested action. Use a compact description: exact source and target servers/databases,
+  exact objects to move, and the one required verification. Do not add implementation notes, generated
+  procedure lists, code details, or "subsequent app readiness" unless they materially affect DBA scope.
+- **Mandatory concise-draft check before submission (learned 2026-11-18).** Before asking for approval,
+  read the Subject and Description back and judge whether they contain filler, research narration,
+  or internal reasoning. If either is verbose or over-explains, rewrite it from scratch as a shorter
+  assignee-facing request. Never submit merely because the first draft was valid.
 - **Description editor does not sync (2026-10-28).** The Description iframe (`about:srcdoc`)
   holds the text, but the hidden `textarea[name=description]` stays empty and Add Request
   reports "Provide value for field Description." Typing, Tab, and mouse clicks did not fix it.
   Stop and ask Kevin before trying more workarounds.
 - **Subject** is prefilled with "General Incident -- Please update this Subject line --".
   Replace the whole text with the user's subject.
-- **Requester Name** is a typeahead with a search dialog. Searching for a person
-  may show "No requester found". The form says the requester is created when the
-  request is submitted, so the typed name is accepted. Confirm the value in the
-  form before submitting. For Kevin Baas the requester is "Baas, Kevin" (Last, First
-  format). Choose that typeahead match and confirm its department matches the user.
-  Press Escape to close the search dialog.
+- **Requester Name is an autocomplete: always pick the existing match (learned 2026-11-17).**
+  Typing or auto-filling a name does not select the directory record. On submit, mkesdp shows a
+  "Requester Name does not exist. Do you wish to add new requester?" dialog, and Yes creates a
+  duplicate requester. Instead, click the `#requester` box, type the last name (for example
+  "Baas"), and click the `li` whose text has the person's name and email (for example
+  "Baas, Kevin" / kbaas@milwaukee.gov). Confirm the details panel shows Phone, Department,
+  and Email before submitting. If the dialog appears, click "No" (the `.ui-dialog` button, since
+  page-wide "No" matches several elements), reselect the match, and then submit. For Kevin Baas
+  the requester is "Baas, Kevin" (Last, First format).
 - **Work Phone** and **Work Email** are separate textboxes. Do not put a phone
   number in the email field.
 - **Description** is a rich-text editor inside an iframe. Snapshot tools do not
   show its text. Setting `document.body.innerHTML` shows the text but does not
   clear the form's "Provide value for field Description" error, so the submit is
-  rejected. Instead, click into the editor, clear it with a loop of Backspace
-  key presses (Ctrl+A did not select reliably), type the lines with keyboard.type
+  rejected. Instead, click into the editor, press Ctrl+End, then press Backspace about 300 times
+  (a 120-press loop left leftover text, so the description was duplicated). Ctrl+A did not select
+  reliably. Read the iframe `body` innerText back to confirm it is exact. Type the lines with keyboard.type
   and Enter between them, then click another field (such as Subject) to blur the
   editor. Check that the alert is gone before submitting.
 - **Submit button** is labeled "Add Request" (not Submit). It opens the new

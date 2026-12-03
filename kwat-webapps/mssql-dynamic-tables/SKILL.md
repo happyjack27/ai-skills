@@ -155,6 +155,39 @@ Help an AI generate standardized file-storage tables and CRUD procedures on SQL 
 - `DynamicSQUID @DoDrops = 1` drops the selected generated procedures before recreating them. It does not drop a table or trigger. Use `0` for a new table; use `1` only when intentionally regenerating existing procedures.
 - For cross-environment deployment, verify that `development.DynamicSQUID` exists in the target instead of assuming it matches development. If the target lacks the generator, deploy only the reviewed generated procedure definitions from a known-good source when that is the approved rollout; verify their dependencies (for example, `itmd.RegExReplace`) and test CRUD in a rollback transaction. Treat installing the generator itself as a separate schema change.
 
+## Mandatory KWAT Database Naming Gate
+
+Before proposing or executing any physical SQL Server schema for a KWAT application,
+read the checked-in KWAT database conventions in
+`DeveloperDocumentation-wysiwyg/WebContent/markdown/kwat/database-conventions.md`
+when that documentation checkout is available. The conventions are authoritative.
+
+- Use singular CamelCase table names and `ID` for the primary key.
+- Use `FK_<Table>` for foreign-key columns. Never substitute `*ID`, `ContactTypeId`,
+  or `ProgramOfInterestID` naming.
+- Number repeated foreign keys as `FK_Person1`, `FK_Person2`, and so on.
+- Use views named `VW_<Name>`. Use join-table prefixes `OO_`, `MO_`, `MM_`;
+  use `LU_` lookup tables only when separate named lookup tables are not practical.
+- Use `InsertedDate`, `InsertedBy`, `UpdatedDate`, and `UpdatedBy` for audit columns.
+- Never propose `CreatedBy`, `CreatedDate`, `ModifiedBy`, `ModifiedDate`,
+  `CreatedAt`, or `UpdatedAt` as replacements.
+- Let the KWAT service stamp audit columns. Define defaults only for columns the
+  service or database must set; do not expose audit fields as ordinary form fields.
+- Never hand-write foreign-key constraints or generated CRUD procedures in proposed
+  starter DDL. Create ordinary tables and lookup tables first, then use
+  `development.DynamicListFKConstraints` and `development.DynamicSQUID`.
+- Verify every real table/view/column/FK name against live metadata or a verified
+  source checkout before naming or type decisions. Do not infer names from a spreadsheet.
+- Mark spreadsheet-only or unconfirmed field lengths, required flags, lookup values,
+  and Staff Processing semantics as provisional. Do not silently invent data types.
+- Present lookup values separately from the main entity. Do not invent an
+  Entity-Attribute-Value `LookupType/Label` table merely to reduce table count.
+- Prefer KWATControl `DATA_TYPE='dropdown simple'` for a short stable list
+  whose values do not need tables, keys, activation, or shared referential integrity.
+
+A schema draft that violates this gate is incomplete, even if it parses and even
+if the SQL Server example would create successfully.
+
 ## Column Details
 
 | Column | Type | Default | Computed | Persisted | Purpose |
@@ -195,6 +228,7 @@ Help an AI generate standardized file-storage tables and CRUD procedures on SQL 
 - **Confusing DynamicSQUID drops with table cleanup** — `@DoDrops=1` only drops selected generated procedures; it does not remove a table or trigger. Do not use it to try to rerun `DynamicFile` over existing objects.
 - **Wrong @FKTable parameter** — if you pass `@FKTable = 'Projects'` (plural) instead of `'Project'`, the computed FK_[Parent] column and constraints will reference a nonexistent table. **Verify the parent table name first**.
 - **Not comparing against ContractorLienWavier** — existing file tables (ContractorLienWavier) are the reference pattern. If your new table differs in index naming, FK naming, or column structure, suspect a parameter error or proc bug.
+- **Losing a hand edit to a generated Select procedure when regenerating** — `development.DynamicSQUID` rewrites the standard procedures wholesale (on SQL-STG it also ignores the per-procedure flags and has no `@DoDrops`, so even a `@DebugPrint = 1` run drops and recreates them). Any hand change to a generated procedure (for example the LaborComplianceReporting `SelectVW_CurrentValidationResults`, which has a validation-cache hook and GUID-equality key filters) must live in a re-runnable script kept with the work, and the generated text should be diffed before regenerating. Also note that the generated key filters are `LIKE` on `uniqueidentifier` columns, which prevents index seeks; see the `sql` skill's `references/plan-first-optimization.md`.
 
 ## Validation Checklist
 

@@ -254,3 +254,5 @@ This is especially valuable for long-running initiatives that span multiple spri
 ## Related Skills
 
 - [`../../shared/coding-standards.md`](../../shared/coding-standards.md)
+- [`../../shared/powershell/SKILL.md`](../../shared/powershell/SKILL.md) for parser-safe commands,
+  pipeline collection, and JSON shape checks

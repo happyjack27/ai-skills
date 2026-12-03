@@ -15,6 +15,14 @@ mapping, or the database and file-transfer behavior around Workday.
 
 ## Routing Boundaries
 
+- This skill covers CityTime and the CityTime-to-Workday CSV/SQL transfer. It is separate from the
+  DPWApps Oracle-to-SQL Server migration covered by
+  `dpw-migration/migration-operations`.
+- Do not apply `dbo.syncTable`, `dbo.syncDatabase`, `dbo.IncrementalSyncConfig`,
+  `DatabaseMigration`, or Oracle `MIGRATIONS` freeze procedures to CityTime. Those migration objects
+  belong to the DPWApps migration and may be present in a different database boundary. The CityTime
+  transfer uses `integration.TableIntegrationRules`, `FROM_WORKDAY_*`, `importStart`,
+  `importUpdate`, `doTableUpdates`, and `VW_DTICKET_EXPORT`.
 - Use this skill for Workday-to-CityTime data contracts, `PS_` tables, employee/crew mapping,
 	`DPW_CitytimeSSO`, `DPW_Citytime_Workday_Integration`, or questions about the import/export
 	workflow.

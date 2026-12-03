@@ -52,7 +52,7 @@ through one of them.
 | Table | Rows | Purpose |
 |---|---|---|
 | `DatabaseObjects` | 2 245 | **The** object catalog: name, schema, type, `source_db`, `is_obsolete`. Every FK in the schema (`DbObjectTargetDatabases`, `AppObjectUsage`, `EndpointObjectUsage`, `AppGenericCallUsage`, `DpwpObjectDependencies` x2) points at `DatabaseObjects.object_id` — this is the one to query/join. |
-| `DbObjectTargetDatabases` | 2 156 | Object → target DB, with `migration_status` and `migrated_date` |
+| `DbObjectTargetDatabases` | 2 156 | Object → target DB, with `migration_status` and `migrated_date`. `is_primary` (bit, default 0) marks the copy the router prefers when an object is migrated to more than one database. A filtered unique index `UX_DbObjectTargetDatabases_primary` allows at most one primary row per object. `DPWConnectionFactory.TABLE_MAP_QUERY` orders `is_primary DESC` and keeps the first match, so the primary wins deterministically. |
 | `TargetDatabases` | 38 | `db_name`, `sql_server` |
 | `DpwpObjects` | 2 206 | Orphaned raw Oracle object snapshot — **zero incoming foreign keys**, nothing else in the schema joins to it. Looks like a duplicate of `DatabaseObjects` (both show 538 `SEQUENCE` rows for `source_db='DPWP'`) but isn't wired into anything. Don't use it for lookups; it's a leftover, not a second source of truth. |
 | `DpwpObjectDependencies` | 198 | Oracle dependency graph |

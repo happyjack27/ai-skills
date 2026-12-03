@@ -45,6 +45,30 @@ path, the client queries using the configured table name and surfaces failed req
 Because the populated KWATControl configuration may be shared across environments, an active
 metadata row can expose a table whose physical schema has not yet been deployed there.
 
+## Register a New Application
+
+1. Resolve the exact `APP_NAME` and human-readable display name.
+2. Check SQL-STG and SQL-ITMD before writing:
+
+   ```sql
+   SELECT APP_NAME, KEY, VALUE
+   FROM dbo.APP_CONFIG
+   WHERE APP_NAME = @AppName;
+   ```
+
+3. Insert one `APP_CONFIG` row per app setting. The initial registration
+   normally includes `KEY='HUMAN_NAME'` and `VALUE=<display name>`.
+4. Use `KWAT_VERSION='8'` for the template's current client unless the project
+   explicitly targets a different version.
+5. For a new Development app, use `ENVIRONMENT='Development'`,
+   `DATA_SOURCE=NULL`, `DATABASE_TYPE='MKESQL'`, `LOGIN_TYPE='AD'`,
+   `STAGING=1`, `MINTAPPS=0`, and `ITMDAPPS=0`.
+6. Repeat on SQL-STG and SQL-ITMD. A blank `DATA_SOURCE` is intentional:
+   `CoreServices3` resolves it to `jdbc/api<APP_NAME>`.
+7. If inserted through the KWATControlMSSQL handler, verify its automatic
+   sidebar and access-filter rows. If inserted by direct SQL, verify whether
+   an application trigger or handler added those rows; do not assume they exist.
+
 ## Expose a Nested Child Table
 
 To show a child table as a tab on its parent record detail, verify all of the following:

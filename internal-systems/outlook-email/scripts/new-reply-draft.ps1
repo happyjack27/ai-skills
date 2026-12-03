@@ -36,7 +36,14 @@ if ($ReplyOne) {
     $draft = $original.ReplyAll()
 }
 
-$draft.Body = $Body.TrimEnd() + "`r`n`r`n" + $draft.Body
+if ($draft.BodyFormat -eq 2) {
+    # Assigning Body on an HTML reply drops the separator above the quoted thread.
+    $escaped = [System.Net.WebUtility]::HtmlEncode($Body.TrimEnd()) -replace "`r?`n", '<br>'
+    $insert = "<div>$escaped</div><div><br></div>"
+    $draft.HTMLBody = [regex]::Replace($draft.HTMLBody, '<body[^>]*>', { param($m) $m.Value + $insert }, 1)
+} else {
+    $draft.Body = $Body.TrimEnd() + "`r`n`r`n" + $draft.Body
+}
 $draft.Save()
 
 [pscustomobject]@{

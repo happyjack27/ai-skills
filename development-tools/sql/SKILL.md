@@ -57,6 +57,26 @@ Help an AI write, optimize, and explain SQL queries and schema changes.
 
 ## Workflow
 
+### KWAT physical-schema gate
+
+When the task creates or changes a KWAT SQL Server application schema, stop and
+apply the [KWAT schema naming conventions](../../kwat-webapps/mssql-dynamic-tables/SKILL.md)
+before writing physical DDL:
+
+- singular CamelCase tables;
+- `ID` primary keys;
+- `FK_<Table>` foreign-key columns, never `*ID` suffixes;
+- `InsertedDate`, `InsertedBy`, `UpdatedDate`, and `UpdatedBy` audit columns;
+- `VW_` views and `OO_`/`MO_`/`MM_` join tables;
+- separate lookup tables or justified `LU_` tables, not a guessed generic EAV lookup;
+- generated foreign keys and CRUD procedures, not hand-written starter DDL.
+- small stable lists may use KWATControl `DATA_TYPE='dropdown simple'` instead
+  of physical lookup tables; store the values in the verified metadata field.
+
+Verify all names and types against live metadata or verified source. Mark
+unconfirmed requirements as provisional. Do not convert spreadsheet copy or
+sample values into database facts.
+
 1. Verify the dialect, exact schema, keys, joins, and relevant lookup values against
    database metadata before writing queries or database-backed application code.
    Do not infer field names, casing, status codes, or foreign-key meanings from
@@ -66,7 +86,15 @@ Help an AI write, optimize, and explain SQL queries and schema changes.
    [`references/schema-verification.md`](references/schema-verification.md).
 2. Write the query with the formatting rules below.
 3. Explain any non-obvious joins, window functions, or CTEs.
-4. Suggest indexes if a performance issue is apparent.
+4. For any performance work, follow [`references/plan-first-optimization.md`](references/plan-first-optimization.md):
+   read the execution plan before and after every change, starting with the **estimated** plan
+   (`scripts/get-plan.ps1 -Estimated`, executes nothing) and then the actual plan, judge the
+   algorithm against what it should be in theory for each scenario (one key, narrow filter, wide
+   filter, unfiltered full pass and any metadata probe), prove the results are unchanged, and
+   measure elapsed time **last**. Never accept "it ran faster" as evidence that a plan is sound.
+5. Suggest or create indexes only after the plan shows the need (a scan of a large table for a
+   small result, an eager index spool, a key lookup with many executions); prefer widening an
+   existing index with `INCLUDE` over adding a near-duplicate.
 
 ## Quality Standards
 
@@ -88,6 +116,14 @@ Help an AI write, optimize, and explain SQL queries and schema changes.
 - Missing `GROUP BY` columns when using aggregates.
 - Using `!=` instead of `IS NOT NULL` for null checks.
 - Forgetting that `NULL` comparisons require `IS NULL` / `IS NOT NULL`.
+- **Judging a performance change by elapsed time or by filtered test runs only.** Elapsed time
+  depends on cache and noise, and filtered scenarios hide the defects that dominate a full pass:
+  one view had an 18.75-million-row eager spool and a 25 s full pass while every filtered test
+  ran under a second. Read the plan first.
+- Hinting or rewriting because a scan "looks bad" without checking the table size, the result
+  size, and the estimate: a hash join over a mid-size table is often the correct plan.
+- Comparing `float` sums with exact `<>` in a rule, then treating run-to-run differences as a
+  rewrite bug. Establish whether the original differs from itself first.
 
 ## Validation Checklist
 
@@ -97,10 +133,27 @@ Help an AI write, optimize, and explain SQL queries and schema changes.
 - [ ] No `SELECT *` in final output.
 - [ ] UPDATE/DELETE has a `WHERE` clause (or intentional omission is noted).
 - [ ] User input is parameterized, not concatenated.
+- [ ] Performance work: estimated and actual plans captured before and after for each scenario
+      (including the unfiltered pass), no unexplained large-table scan, spool, or lookup storm;
+      results proven identical (columns and rows, both directions); elapsed time measured last.
 
 ## Examples
 
 Read [`examples/sql-format.md`](examples/sql-format.md) for the required clause and indentation layout. See the other files in `examples/` for dialect and query-pattern examples.
+
+## Resources
+
+- [`references/plan-first-optimization.md`](references/plan-first-optimization.md): open for any
+  slow query, view, or procedure, before rewriting or indexing. Holds the plan-first loop, how to
+  read spools, scans, lookups, and estimates, query shapes that cause bad plans, and the
+  verification procedure.
+- [`scripts/get-plan.ps1`](scripts/get-plan.ps1): run to summarize a SQL Server plan (estimated
+  without executing, or actual): optimizer status (including early abort and compile time),
+  large-table access (seek versus scan), spools, lookups, sorts, misestimates, missing-index
+  hints, and the heaviest operators. Windows authentication.
+- [`scripts/find-misestimates.ps1`](scripts/find-misestimates.ps1): run on a saved actual
+  `.sqlplan` (use `get-plan.ps1 -SavePlan`) to list operators whose estimated and actual rows
+  differ by a chosen factor.
 
 ## Related Skills
 

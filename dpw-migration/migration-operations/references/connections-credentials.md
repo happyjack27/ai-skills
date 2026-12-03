@@ -41,7 +41,16 @@ pair per `<DbName>.<env>` key, where `<DbName>` is exactly `Database.getDbName()
 `dev`/`prod` (lowercase enum name) — e.g. `RoadLife.dev.user` / `RoadLife.dev.password`.
 
 - Login convention is `api<DbName>` for every database — **except** `DPWP`, which uses `apiDPW`
-  (the legacy generic login). The `apiDPWP` login the naming convention implies does **not**
+  (the legacy generic login). The same rule applies to Tomcat JNDI entries in `server.xml`:
+  `name="jdbc/api<DbName>"` and `username="api<DbName>"` (e.g. `jdbc/apiAccelaIntegration` /
+  `apiAccelaIntegration`), never `apiDPW`, unless the database is `DPWP`. The `apiDPWP` login the naming convention implies does **not**
+- Verified 2026-11-17: `apiAccelaIntegration` **does not exist** as a server login on `sql-treas`
+  (`sys.server_principals`). `AccelaIntegration` only has the database user `apiDPW`. The repo's
+  `AccelaIntegration.dev.user` is `apiAccelaIntegration` (6-char dev password). Login as
+  `apiDPW` with the `DPWP.dev.password` from `DpwServletsPublicAll\src\db-connections.properties`
+  also fails on `sql-treas` ("Login failed for user 'apiDPW'"), so the dev password for the
+  `apiDPW` login is not valid on `sql-treas`. Need a DBA-supplied working credential before any
+  JNDI test passes. Do not guess passwords. The `apiDPWP` login the naming convention implies does **not**
   actually exist on `sql-treas` — confirmed via `sys.server_principals`. Don't assume you can
   "just create the missing login" without checking first; the working login is `apiDPW`,
   `db_owner` on `DPWP`.

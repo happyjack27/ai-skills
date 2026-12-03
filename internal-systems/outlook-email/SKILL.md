@@ -139,7 +139,13 @@ Assignment heuristic for "Ticket Added" and "assigned" notices:
 - When the user supplies wording (for example, an intro sentence), use it nearly
   verbatim. Fix only capitalization and punctuation, such as "i" to "I". Do not
   replace it with your own assessment.
-- To change an existing draft, edit its Body in place through COM and call Save().
+- To change an existing draft, check `BodyFormat` first. If it is `2` (HTML), edit
+  `HTMLBody` in place, never `Body`. Assigning `Body` on an HTML draft converts it
+  to plain text and drops the reply separator line above the quoted thread (the
+  horizontal rule before "From:"), along with other formatting. Insert the new
+  text right after the `<body>` tag, then call Save().
+- After saving any draft edit, confirm the separator is still there (for example,
+  count `border-top` or `<hr` in `HTMLBody` before and after) and that `Sent` is False.
   Do not delete and recreate it. Use `\r\n` for line breaks. Prepend or edit
   sections instead of rebuilding the whole body, and keep the quoted thread that
   Outlook appends (it starts at "From:").
@@ -174,6 +180,18 @@ Assignment heuristic for "Ticket Added" and "assigned" notices:
   question in prose.
 - Before saving the draft, check the length. If the draft runs past about one
   screen, cut it.
+- Default to the shortest reply that answers the question. For a question, aim
+  for 2-5 plain sentences with no headers and no bullets. Give the answer in the
+  first sentence, then one sentence of the key condition if it matters.
+- Do not add a "Short answer:" label, a list of every related table or item, or
+  caveats such as "I have not confirmed...". State only what is verified. If
+  something is unknown, say so in one short sentence, and only when it affects
+  the reader.
+- Do not add a closing question unless the answer depends on a fact only the
+  reader has. Do not restate the thread or explain why the reader asked.
+- Benchmark: the user's revised reply to Kyle Garms (SanitationProbation,
+  11/10/2026) was four sentences with no headers. A longer draft of the same
+  content was rejected as too long. Match the shorter one.
 - When replacing a draft, delete only the draft created in this session (match
   subject and body text, confirm `Sent` is false, then delete by EntryID).
 

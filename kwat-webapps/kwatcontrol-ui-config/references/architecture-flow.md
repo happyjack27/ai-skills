@@ -234,6 +234,16 @@ UPDATE dbo.APP_TABLE_COLUMNS
 - Columns render in ColumnOrder sequence (6, 7.5, ...)
 - Next page load, ServicesProvided appears before EmailAddress
 
+## SELECT_FROM and APP_TABLES Registration
+
+Verified against `itmdutil/src/future_package_layout` (`db/DBJson3.java`, `service/CoreServices3.java`). Read, not run.
+
+- `SELECT_FROM` lives on the APP_TABLES row of the **base table**. Its value is the view name.
+- Reads swap in the view without checking APP_TABLES for it: `DBJson3.selectByPredicatesOrderByPaged` (~494, ~518) and `CoreServices3.helperSelectFromTable` (~3049-3061, gated by `use_select_from`, default true).
+- The view itself **does not** need an APP_TABLES row.
+- A table that is the target of a dropdown or autocomplete (`FK_TABLE` on some column) **does** need its own row. Without one, `controlGetMetaDataForTableNoCaching` (~2536) fails with "No table control data", the metadata cache stays empty, and `controlGetDropDownListMS` (~681-693) throws an NPE, so the request never finishes.
+- Diagnose a stalled autocomplete by checking the target table's APP_TABLES row first.
+
 ## Caching & Performance
 
 ### Where Metadata is Cached

@@ -14,6 +14,29 @@ or test connector for integration checks.
 | Concurrency and recovery | Race two processes for one tree. Only one may write. Reject a stale writer after ownership changes. Stop a writer before and after commit and recover a complete old or new tree. If resource permits are added, exercise capacity limits, cleanup, and a parent yielding its slot while children run. |
 | CLI and MCP | Invoke tools from a separate process and from a test VS Code agent once the adapter is available. Verify returned status against persisted state, including errors. Both entry points use the same queue functions. |
 
+## Implemented coverage
+
+The checkpoint, wait, unblock, and retire functions are covered in
+`queue-operations.test.mjs`. The tests verify source immutability, waiting-task
+rejection, retirement of children, Done parent paths, and separate-process CLI
+execution.
+
+Claim ownership and file revisions are covered in `queue-store.test.mjs`.
+The tests verify exclusive claims, stale-owner and stale-revision rejection,
+operation replay, reclaiming, and an end-to-end separate-process add mutation.
+
+The stdio MCP server is covered in `mcp-server.test.mjs`. The fixture verifies
+initialization, tool discovery, and a claimed queue operation call.
+
+The complex interruption fixture is covered in `complex-work.test.mjs`. It
+checks independent work while a parallel branch waits, result collection,
+joining, and retirement.
+
+The bounded-run comparison is covered in `parallel-comparison.test.mjs`. It
+records operation count and modeled wall steps, verifies the same candidate
+IDs, and rejects duplicate starts. It does not establish a default worker
+limit from a real agent benchmark.
+
 ## Complex-work acceptance fixture
 
 Use a parent with two parallel investigations. Let one finish and save its result.
@@ -39,5 +62,5 @@ node --test wip/agent-stack-queue-tool/*.test.mjs
 ```
 
 The read-only CLI fixture exercises a blocked parallel branch, explicit
-independent work, and a join before dependent work. Claim recovery, actual
-retirement, the full complex-work fixture, and MCP still need executable checks.
+independent work, and a join before dependent work. Claim recovery, retirement,
+the complex fixture, and MCP have executable checks.

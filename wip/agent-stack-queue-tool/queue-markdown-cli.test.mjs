@@ -21,8 +21,11 @@ test('read defaults to Todo and can retrieve Done links', () => {
   const { tree: done } = run('read', file, 'Done');
   equal(todo.mode, 'serial');
   equal(done.mode, 'serial');
-  match(done.tasks[0].children.tasks[0].label, /relative insertion/);
-  match(done.tasks[0].children.tasks[0].label, /queue\.mjs/);
+  const insertion = done.tasks
+    .flatMap(task => task.children?.tasks ?? [])
+    .find(task => /relative insertion/.test(task.label));
+  match(insertion.label, /relative insertion/);
+  match(insertion.label, /queue\.mjs/);
   equal(readFileSync(file, 'utf8'), original);
 });
 

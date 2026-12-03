@@ -61,6 +61,151 @@ export function add(root, { anchor, level, position, task }) {
   } else if (position === 'next') {
     insertionIndex = target.tasks.indexOf(current.task) + 1;
   }
-  target.tasks.splice(insertionIndex, 0, { id: task.id, label: task.label });
+  const inserted = { id: task.id, label: task.label };
+  if (task.waiting !== undefined) inserted.waiting = task.waiting;
+  if (Array.isArray(task.independentOf)) inserted.independentOf = [...task.independentOf];
+  if (task.children !== undefined) inserted.children = structuredClone(task.children);
+  if (task.result !== undefined) inserted.result = task.result;
+  if (task.checkpoint !== undefined) inserted.checkpoint = structuredClone(task.checkpoint);
+  target.tasks.splice(insertionIndex, 0, inserted);
   return updated;
+}
+
+function findTask(root, id) {
+  if (typeof id !== 'string' || !id) {
+    throw new Error('A task ID is required');
+  }
+  const index = new Map();
+  indexTasks(root, null, index);
+  if (!index.has(id)) {
+    throw new Error('Unknown task: ' + id);
+  }
+  return index.get(id);
+}
+
+function normalizeTaskOptions(options, idName = 'id') {
+  return typeof options === 'string' ? { [idName]: options } : (options ?? {});
+}
+
+function mutateTask(root, id, mutate) {
+  const updated = structuredClone(root);
+  const found = findTask(updated, id);
+  mutate(found.task);
+  return updated;
+}
+
+export function checkpoint(root, options, id) {
+  const request = normalizeTaskOptions(options);
+  const taskId = request.id ?? id;
+  if (!request.id && typeof id === 'string') {
+    request.id = id;
+  }
+  return mutateTask(root, taskId, task => {
+    const state = {};
+    if (Object.prototype.hasOwnProperty.call(request, 'result')) state.result = request.result;
+    if (Object.prototype.hasOwnProperty.call(request, 'nextAction')) state.nextAction = request.nextAction;
+    if (Array.isArray(request.contextLinks)) state.contextLinks = [...request.contextLinks];
+    if (Object.prototype.hasOwnProperty.call(request, 'externalAction')) state.externalAction = request.externalAction;
+    task.checkpoint = {
+      ...(task.checkpoint && typeof task.checkpoint === 'object' ? task.checkpoint : {}),
+      ...state,
+    };
+  });
+}
+
+export function wait(root, options, condition) {
+  let request = normalizeTaskOptions(options);
+  if (typeof options === 'string') {
+    request = { id: options, condition };
+  } else if (typeof condition === 'string' && request.condition === undefined) {
+    request.condition = condition;
+  }
+  if (typeof request.condition !== 'string' || !request.condition.trim()) {
+    throw new Error('A wait condition is required');
+  }
+  return mutateTask(root, request.id, task => {
+    task.waiting = request.condition.trim();
+  });
+}
+
+export function unblock(root, options) {
+  const request = normalizeTaskOptions(options);
+  return mutateTask(root, request.id, task => {
+    delete task.waiting;
+  });
+}
+
+export function retire(todo, done, options, result) {
+  let request = typeof options === 'string'
+    ? { id: options, result }
+    : (options ?? {});
+  if (typeof request.result === 'undefined' && result !== undefined) {
+    request.result = result;
+  }
+  if (!request.id) {
+    throw new Error('A task ID is required');
+  }
+
+  const updatedTodo = structuredClone(todo);
+  const updatedDone = structuredClone(done);
+  if (updatedDone?.mode !== 'serial') {
+    throw new Error('The Done root list must be serial');
+  }
+  const index = new Map();
+  indexTasks(updatedTodo, null, index);
+  const found = index.get(request.id);
+  if (!found) {
+    throw new Error('Unknown task: ' + request.id);
+  }
+  if (found.task.children?.tasks?.length) {
+    throw new Error('Cannot retire task with unfinished children: ' + request.id);
+  }
+  if (found.task.waiting) {
+    throw new Error('Cannot retire waiting task: ' + request.id);
+  }
+
+  const ancestors = [];
+  let parent = found.parent;
+  while (parent) {
+    ancestors.unshift(parent);
+    const parentFound = index.get(parent.id);
+    parent = parentFound?.parent ?? null;
+  }
+
+  found.list.tasks.splice(found.list.tasks.indexOf(found.task), 1);
+  let target = updatedDone;
+  for (const ancestor of ancestors) {
+    let task = target.tasks.find(candidate => candidate.id === ancestor.id);
+    if (!task) {
+      task = structuredClone(ancestor);
+      delete task.children;
+      delete task.waiting;
+      delete task.checkpoint;
+      target.tasks.push(task);
+    }
+    const sourceParent = index.get(ancestor.id);
+    const childMode = sourceParent?.task.children?.mode ?? 'serial';
+    task.children ??= { mode: childMode, tasks: [] };
+    task.children.mode = childMode;
+    target = task.children;
+  }
+  if (target.mode !== found.list.mode) {
+    target.mode = found.list.mode;
+  }
+
+  const completed = structuredClone(found.task);
+  delete completed.waiting;
+  delete completed.children;
+  if (Object.prototype.hasOwnProperty.call(request, 'result')) {
+    completed.result = request.result;
+  }
+  const existing = target.tasks.find(task => task.id === request.id);
+  if (existing) {
+    const existingChildren = existing.children;
+    Object.assign(existing, completed);
+    if (existingChildren) existing.children = existingChildren;
+  } else {
+    target.tasks.push(completed);
+  }
+  return { todo: updatedTodo, done: updatedDone };
 }

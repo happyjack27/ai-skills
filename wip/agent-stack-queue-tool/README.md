@@ -6,14 +6,24 @@ checks and [coordination notes](coordination-notes.md) for design candidates.
 
 The CLI uses Node.js 22 or newer with no package dependencies. Agents can call
 it through their shell tool. Use `read` and `ready` on the live Markdown tree.
-Use `add` to compute an insertion on a JSON snapshot. File mutations, claims,
-and MCP are pending.
+Use `add` to compute an insertion on a JSON snapshot. JSON operations support
+`checkpoint`, `wait`, `unblock`, and `retire`. File mutations and claims are
+backed by the queue store; `mcp-server.mjs` exposes the same operations over stdio.
 
 ```sh
 node wip/agent-stack-queue-tool/queue-cli.mjs read tree.md
 node wip/agent-stack-queue-tool/queue-cli.mjs read tree.md Done
 node wip/agent-stack-queue-tool/queue-cli.mjs ready tree.md
 node wip/agent-stack-queue-tool/queue-cli.mjs add < request.json
+node wip/agent-stack-queue-tool/queue-cli.mjs checkpoint < request.json
+node wip/agent-stack-queue-tool/queue-cli.mjs wait < request.json
+node wip/agent-stack-queue-tool/queue-cli.mjs unblock < request.json
+node wip/agent-stack-queue-tool/queue-cli.mjs retire < request.json
+node wip/agent-stack-queue-tool/queue-cli.mjs claim tree.md run-id
+node wip/agent-stack-queue-tool/queue-cli.mjs verify-claim tree.md run-id 0
+node wip/agent-stack-queue-tool/queue-cli.mjs revision tree.md
+node wip/agent-stack-queue-tool/queue-cli.mjs release tree.md run-id
+node wip/agent-stack-queue-tool/mcp-server.mjs
 node --test wip/agent-stack-queue-tool/*.test.mjs
 ```
 

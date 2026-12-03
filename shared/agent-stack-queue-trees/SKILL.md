@@ -5,6 +5,8 @@ description: 'Use when agents need to organize complex work across interruptions
 
 # Agent stack-queue trees
 
+Version 1.0.0
+
 ## Purpose
 
 Use lightweight Markdown trees to keep complex work coherent through
@@ -14,9 +16,9 @@ context and results.
 
 ## Scope
 
-This skill defines work ordering and handoff behavior, not a scheduler or a
-replacement for durable project/task memory. Each agent's root list is serial
-by default. Use explicit parallel groups only for independent work.
+Use this as the canonical procedure for work ordering and handoffs. Keep the
+live trees with the work and durable knowledge in Working Memory or project
+notes. The operations below describe manual Markdown edits.
 
 ## When to Use
 
@@ -37,86 +39,111 @@ task scheduler.
 **Pair with:** the `ai-memory` skill when storing durable checkpoints or
 retrieving project context from ai-memory.
 
-## Workflow
+## Find, claim, and read the tree
 
-1. **Find the matching task tree first.** When using ai-memory, inspect
-   `working/agents/` for a tree matching the project/task. Reuse it only if it
-   is unclaimed by another active run. Name tree files for the project/task,
-   not for the agent or transient run. If no matching tree exists, create one.
-   Never have multiple agents edit the same tree file. For distinct delegated
-   subtasks, create a separate task-specific tree for each subagent and link it
-   from the parent's tree. If the matching tree is already claimed, do not edit
-   it; coordinate with its owner or wait for it to be released.
-2. **Read `Todo` first.** Each agent file has `Todo` and `Done` sections with
-   nested unordered lists. Start with the first runnable item. Do its children
-   from top to bottom before moving to its next sibling. Nest as deeply as the
-   work requires.
-3. **Order work by insertion.** Insert urgent work before the item it should
-   interrupt, switching at a safe checkpoint. Append deferred work after
-   existing siblings. Position expresses preemption/queue order; do not add
-   numeric priority fields by default.
-4. **Represent blockers.** If the blocker is actionable, add its concrete next
-   action under the task and work it. If an outside event or input is required,
-   mark the item `[waiting]`, state what will unblock it, skip it and dependent
-   work, and continue with independent runnable items. Before yielding, record
-   the last verified result and next action. Check whether an interrupted
-   external action succeeded before retrying it.
-5. **Use parallel groups selectively.** Mark a group `[parallel]` only when its
-   immediate children are independent. Put comparison and reconciliation after
-   the group as serial steps. Give each subagent its own tree file; each agent
-   updates only its own file. The parent collects and checks child results,
-   records useful result links, carries forward unfinished work, and only then
-   closes the group. Keep the overall parent task open until dependent
-   comparison/reconciliation is verified.
-6. **Prevent overlapping edits.** Before editing a matching tree, claim it for
-   the run. When runs could overlap, the claim must be acquired atomically;
-   record the run ID and claim time, then release the claim when yielding or
-   finishing. Clear an old claim only after confirming its run is inactive. If
-   no atomic claim mechanism is available, have a coordinator assign one owner
-   serially; never rely on separate read-then-write checks or let concurrent
-   agents share the file.
-7. **Record completion.** Move completed items from `Todo` to `Done` in one
-   file update, preserving parent paths. Keep parents in `Todo` until children
-   and the parent's outcome are verified. Update an existing `Done` branch
-   rather than duplicating it. Keep `Done` concise and read it only when prior
-   results matter.
-8. **Continue or yield deliberately.** Continue while runnable work remains
-   and the run can proceed. If it must stop, checkpoint the next action before
-   yielding. Yield when no runnable work remains; do not discard waiting work.
+- `claim(tree, run)` — Look for a matching project/task tree first. In AI
+  Memory, look under `working/agents/`. Create one file per distinct piece of
+  work, named for the project/task. Claim it before editing. If runs can
+  overlap, acquire the claim atomically and record the run ID and claim time.
+  If no atomic claim is available, have a coordinator assign one writer at a
+  time. Leave a claimed tree to its owner and clear a stale claim only after
+  confirming that the owning run is inactive.
+- Give each independent delegated subtask a separate task-specific tree and
+  link to it from the parent's task. Each agent edits only its assigned tree.
+  The parent reads the delegated results and updates its own tree.
+- `read(tree)` — Read `Todo` first. Consult the relevant `Done` branch when
+  earlier results matter. Put shared links on the parent and task-specific
+  links on the task. Link to project context, Working Memory, relevant skill
+  instructions, durable checkpoints, or findings as needed.
+
+## Choose runnable work
+
+- Use `1.` for serial siblings. Write every serial item as `1.` so insertions
+  need no renumbering. Use `-` for parallel siblings. Keep one list type per
+  sibling group, start each root list with `1.`, and read each nested list
+  independently.
+- `ready(tree)` — In a serial list, start with the first runnable branch.
+  Do any required setup, work its children, and verify its outcome before
+  advancing to the next sibling. Skip waiting work and anything that depends
+  on it. Record which work may proceed independently if that is unclear.
+- In a parallel list, start independent siblings as capacity allows. The
+  parent joins the group by collecting and checking every child's result
+  before retiring it. Carry unfinished follow-up into `Todo`. Put comparison
+  or other work that needs the joined results in the next numbered item.
+- When updating an older tree, convert serial bullets to `1.`. For an
+  existing `[parallel]` group, keep its immediate children as bullets and remove
+  the marker. Preserve the task order, waits, and links.
+
+## Add work
+
+Use `add(level, position)` relative to the running task. Choose which list
+owns the work, then choose the position within that list.
+
+| Level | List to edit |
+| --- | --- |
+| `child` | The running task's children. Use for work needed to finish that task. |
+| `sibling` | The list containing the running task. |
+| `parent` | The list containing the running task's parent. Available below the root level. |
+
+| Position | Rule for a serial list |
+| --- | --- |
+| `head` | Insert first. If this interrupts active work, checkpoint before switching. |
+| `next` | Use with `sibling`. Insert immediately after the running task and its subtree, even if waiting items appear above it. |
+| `tail` | Append after the existing items in the chosen list. |
+
+Start a new child list as serial unless its children are independent and
+intended to run in parallel. For a parallel list, use `tail` to add a bullet.
+It can start when capacity opens and leaves running siblings in place.
+
+`add(child, head)` puts a step inside the current task. `add(sibling, next)`
+puts a separate task after the current task finishes, ahead of the backlog.
+
+## Checkpoint, wait, and retire
+
+- `checkpoint(task)` — At a safe stopping point, record the last verified
+  result, next action, and any external action whose outcome needs checking.
+  Save or link the work needed to resume. If a run stopped during an
+  external action, check whether it succeeded before retrying.
+- If you can act on a blocker, add the concrete next action under the task.
+  `wait(task, condition)` leaves the item in `Todo` with a `[waiting]` marker
+  and the condition that will make it runnable. `unblock(task)` clears the
+  marker after confirming that condition.
+- `retire(task, result)` — Verify the outcome and confirm all children are
+  done. Move the task to `Done` in one file update, keeping its parent path
+  and list type. Add a concise outcome or result link. Update an existing
+  `Done` branch in place. A parent still in `Todo` remains open.
+- `release(tree, run)` — Continue while work is runnable and the run can
+  proceed. When yielding with work in progress, checkpoint the next action.
+  Release the claim when yielding or finishing. Leave waiting work in place.
 
 ## Example
 
 ```markdown
-# Agent: example-agent
+# Integration failure
 
 ## Todo
 
-- Diagnose integration failure
-  - Gather independent investigations [parallel]
-    - Investigate service A (`agent-service-a.md`)
-    - Investigate service B (`agent-service-b.md`) [waiting] Resume when access returns.
-  - Compare findings and identify the cause
-    - Verify the shared failure point
-- Review unrelated documentation
-  - Check examples
+1. Diagnose integration failure ([context](integration-notes.md))
+   1. Gather investigations
+      - [Investigate service B](service-b.md) [waiting] Resume when access returns.
+   1. Compare findings and verify the shared failure point
+1. Review unrelated documentation (independent of the diagnosis)
+   1. Check examples
 
 ## Done
 
-- Diagnose integration failure
-  - Gather independent investigations [parallel]
-    - Investigate service A (findings: `service-a-findings.md`)
+1. Diagnose integration failure
+   1. Gather investigations
+      - Investigate service A ([result](service-a-findings.md))
 ```
 
-In this example, continue the unrelated documentation task while service B is
-waiting. Close the parallel group only after both child results are collected
-and checked; then perform the serial comparison. Keep the diagnosis in `Todo`
-until the comparison is verified.
+While service B is waiting, review the unrelated documentation. Keep the
+investigation group open until both results are checked. Then compare them
+and verify the diagnosis before retiring it.
 
 ## Quality Standards
 
 - Keep labels short, actionable, and specific enough to resume.
-- Put blockers and next steps in the tree, not only in prose elsewhere.
-- Link to detailed context rather than copying long notes into the tree.
-- Keep each agent responsible for updating only its own tree.
-- Preserve waiting work; do not mark it complete or repeatedly retry it without
-  evidence that it is runnable.
+- Put blockers and next steps in the tree. Link to detailed notes.
+- Recheck waiting work when there is evidence that the condition may have
+  changed.

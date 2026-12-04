@@ -4,6 +4,9 @@ Work in progress. The [Markdown instructions](../../shared/agent-stack-queue-tre
 define the workflow. The [build task tree](agents/build-task-tree.md) tracks implementation. See the [verification plan](verification.md) for acceptance
 checks and [coordination notes](coordination-notes.md) for design candidates.
 
+For setup, a complete example, function signatures, JSON requests and responses,
+and MCP tool discovery, see the [API reference](api-reference.md).
+
 The CLI uses Node.js 22 or newer with no package dependencies. Agents can call
 it through their shell tool. Use `read` and `ready` on the live Markdown tree.
 Use `add` to compute an insertion on a JSON snapshot. JSON operations support

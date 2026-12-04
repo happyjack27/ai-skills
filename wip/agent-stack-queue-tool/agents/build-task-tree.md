@@ -18,6 +18,10 @@ retiring each task.
 
 ## Done
 
+1. Document prototype CLI, JavaScript and MCP APIs and make them discoverable
+   - [API reference and quick start](../api-reference.md)
+   - [Task-tree skill routing](../../../shared/agent-stack-queue-trees/SKILL.md)
+   - Verified the quick-start lifecycle on a disposable tree.
 1. Fix seven reproduced persistence, concurrency, and MCP schema defects
    - [CLI acceptance and process-interruption checks](../acceptance.test.mjs)
    - [MCP operation and schema checks](../mcp-server.test.mjs)

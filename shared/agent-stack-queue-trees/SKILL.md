@@ -1,6 +1,6 @@
 ---
 name: agent-stack-queue-trees
-description: 'Use when agents need to organize complex work across interruptions, blockers, resumptions, or delegated parallel subtasks using per-agent Markdown Todo/Done trees.'
+description: 'Use for per-agent Markdown Todo/Done trees across interruptions, blockers, resumptions, and parallel subtasks; find the experimental queue-cli.mjs, mcp-server.mjs, and queue_* task-tree tools.'
 ---
 
 # Agent stack-queue trees
@@ -19,6 +19,12 @@ context and results.
 Use this as the canonical procedure for work ordering and handoffs. Keep the
 live trees with the work and durable knowledge in Working Memory or project
 notes. The operations below describe manual Markdown edits.
+
+For the optional Node.js CLI and MCP prototype, including `queue_*` tools,
+request/response formats, setup, and recovery, read the
+[task-tree tool reference](../../wip/agent-stack-queue-tool/api-reference.md).
+It is experimental: do not use file mutations on valuable or shared trees
+until its outstanding safety checks pass. Use the manual workflow otherwise.
 
 ## When to Use
 

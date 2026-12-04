@@ -11,6 +11,6 @@
 | `public-skill-library` | Public agent knowledge commons and memory services outside the City (AgentCommons.me, Afterlight Commons). Everything posted is public. | [Skills](public-skill-library/SKILLS.md) |
 | `general-software-engineering` | Language-agnostic software design, implementation, refactoring, review, and verification | [Skills](general-software-engineering/SKILLS.md) |
 | `skill-authoring` | Creating and maintaining this skill library | [Skills](skill-authoring/SKILLS.md) |
-| `shared` | Cross-cutting shared skills and guidance | [Skills](shared/SKILLS.md) |
+| `shared` | Cross-cutting shared skills, AI memory, and agent task-tree CLI/MCP guidance | [Skills](shared/SKILLS.md) |
 
 Shared cross-cutting guidance and skills remain in [`shared/`](shared/), and repository tooling remains in [`scripts/`](scripts/).

@@ -6,19 +6,26 @@ Run and record the relevant [verification checks](../verification.md) before
 retiring each task.
 
 1. Make claim-aware writes safe under concurrent and interrupted processes
-   1. Journal the Markdown and revision commit; make retries with the original operation ID safe
-   1. Handle stale transaction locks and ownership reuse safely; account for alternate paths to the same file
-   1. Race claims and writes, reject stale owners and revisions, and test recovery at commit boundaries
+   1. Handle claim run-ID reuse, missing lock owner metadata, and interrupted recovery
+   1. Verify power-loss durability, shared filesystem behavior, and supported-platform boundaries
 1. Make persisted mutations safe for tasks without explicit IDs and preserve surrounding prose
-   1. Verify parent paths and results across repeated parses and prevent invalid mutations from corrupting the tree
+   1. Verify preservation of surrounding prose and other unnamed-task mutations
 1. Verify and repair MCP interoperability
-   1. Exercise every operation and errors through an MCP client and a VS Code agent in a test project
+   1. Exercise every operation and errors through a standard MCP client and a VS Code agent in a test project
 1. Run the full complex-work acceptance fixture and have it independently verified
 1. Compare actual single-agent and bounded parallel runs before enabling resource permits
    1. Evaluate [worker permits and Working Memory handoffs](../coordination-notes.md)
 
 ## Done
 
+1. Fix seven reproduced persistence, concurrency, and MCP schema defects
+   - [CLI acceptance and process-interruption checks](../acceptance.test.mjs)
+   - [MCP operation and schema checks](../mcp-server.test.mjs)
+   - [Live-owner recovery guard](../queue-store.test.mjs)
+   - `node --test wip/agent-stack-queue-tool/*.test.mjs` exited 0 with no TODO tests.
+1. Exercise CLI lifecycle, same-path process races and MCP operation calls
+   - [CLI acceptance checks](../acceptance.test.mjs)
+   - [MCP operation checks](../mcp-server.test.mjs)
 1. Reject overlapping writes and claim changes for the same path
    - [Separate-process transaction guard check](../queue-store.test.mjs)
    - `node --test wip/agent-stack-queue-tool/*.test.mjs` exited 0; crash recovery remains in Todo.

@@ -9,9 +9,9 @@ it through their shell tool. Use `read` and `ready` on the live Markdown tree.
 Use `add` to compute an insertion on a JSON snapshot. JSON operations support
 `checkpoint`, `wait`, `unblock`, and `retire`. File mutations and claims are
 backed by the queue store; `mcp-server.mjs` exposes the same operations over stdio.
-**Prototype only:** interrupted writes and alternate paths to the same file
-are not yet safe. Do not use file mutations on valuable or shared trees until
-the concurrency and recovery checks in the build task tree pass.
+**Prototype only:** power-loss durability, shared filesystems, and claim reuse
+are not verified. Do not use file mutations on valuable or shared trees until
+the remaining checks in the build task tree pass.
 
 ```sh
 node wip/agent-stack-queue-tool/queue-cli.mjs read tree.md
@@ -26,6 +26,7 @@ node wip/agent-stack-queue-tool/queue-cli.mjs claim tree.md run-id
 node wip/agent-stack-queue-tool/queue-cli.mjs verify-claim tree.md run-id 0
 node wip/agent-stack-queue-tool/queue-cli.mjs revision tree.md
 node wip/agent-stack-queue-tool/queue-cli.mjs release tree.md run-id
+node wip/agent-stack-queue-tool/queue-cli.mjs recover tree.md --confirmed-inactive
 node wip/agent-stack-queue-tool/mcp-server.mjs
 node --test wip/agent-stack-queue-tool/*.test.mjs
 ```
@@ -33,17 +34,28 @@ node --test wip/agent-stack-queue-tool/*.test.mjs
 For file mutations, pass the path as an argument and supply `run`, the current
 integer `revision`, and a unique `operationId` in the JSON request. Overlapping
 transactions on the same path fail with `Tree transaction is locked`; retry
-after the current transaction finishes. A killed process may leave a
-`.queue-write-lock` directory and an incomplete commit. Do not remove it or
-retry blindly: first confirm the writer is inactive and inspect the tree and
-revision sidecar. Recovery is not yet automated.
+after the current transaction finishes. Symlinks resolve to the same lock;
+hard-linked trees are rejected. A killed process may leave a lock and a
+journaled commit. After independently confirming the writer is inactive,
+run `recover` as above; it refuses to clear a lock owned by a live local
+process. If owner information is missing or from another host, inspect the lock
+manually instead. A killed recovery process can also leave a
+`.queue-recovery-lock` requiring manual inspection. Recovery assumes the same
+host and PID namespace; it is not a distributed lock.
+
+Retry a committed mutation with the original operation ID and identical
+request; reusing the ID for a different request is rejected. Older sidecar
+entries without a request fingerprint cannot be replayed automatically.
+Direct `mutateTree` callers must supply a JSON operation identity as the sixth
+argument to enable safe replay; without it, replay is rejected.
 
 `ready` returns the runnable task IDs, their paths, and a `run` or `verify`
 action. A group with no unfinished children still needs verification before
 its next sibling becomes runnable. Waits and joins are computed from the tree.
 
 Use `<!-- id:task-a -->` to give a task a persistent ID. Existing tasks
-without IDs get temporary IDs from their source position. A later serial
+without IDs get temporary IDs from their source position; retiring a child
+assigns its unnamed ancestors persistent IDs. A later serial
 task can bypass waiting siblings by naming their IDs in
 `<!-- independent-of:task-a,task-b -->`. Keep an empty group's mode with
 `<!-- children:parallel -->` or `<!-- children:serial -->` until verification.

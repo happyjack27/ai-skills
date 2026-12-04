@@ -175,6 +175,20 @@ export function retire(todo, done, options, result) {
     parent = parentFound?.parent ?? null;
   }
 
+  const doneIndex = new Map();
+  indexTasks(updatedDone, null, doneIndex);
+  const usedIds = new Set([...index.keys(), ...doneIndex.keys()]);
+  for (const ancestor of ancestors) {
+    if (!ancestor.temporaryId) continue;
+    const base = 'task-' + ancestor.id.slice(1);
+    let id = base;
+    let suffix = 1;
+    while (usedIds.has(id)) id = base + '-' + suffix++;
+    usedIds.add(id);
+    ancestor.id = id;
+    delete ancestor.temporaryId;
+  }
+
   found.list.tasks.splice(found.list.tasks.indexOf(found.task), 1);
   let target = updatedDone;
   for (const ancestor of ancestors) {
@@ -186,8 +200,7 @@ export function retire(todo, done, options, result) {
       delete task.checkpoint;
       target.tasks.push(task);
     }
-    const sourceParent = index.get(ancestor.id);
-    const childMode = sourceParent?.task.children?.mode ?? 'serial';
+    const childMode = ancestor.children?.mode ?? 'serial';
     task.children ??= { mode: childMode, tasks: [] };
     task.children.mode = childMode;
     target = task.children;

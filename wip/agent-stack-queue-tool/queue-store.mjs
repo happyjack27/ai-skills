@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { readFile, writeFile, rename, mkdir, rm, rmdir } from 'node:fs/promises';
+import { readFile, writeFile, rename, mkdir, rm, rmdir, realpath, stat, unlink, readdir } from 'node:fs/promises';
+import { hostname } from 'node:os';
 import { parseMarkdown, renderMarkdown } from './markdown.mjs';
 
 function revisionPath(file) {
@@ -8,6 +9,14 @@ function revisionPath(file) {
 
 function claimPath(file) {
   return file + '.claim';
+}
+
+async function canonicalPath(file) {
+  const resolved = await realpath(file);
+  if ((await stat(resolved)).nlink !== 1) {
+    throw new Error('Task tree must not have hard links');
+  }
+  return resolved;
 }
 
 async function withWriteLock(file, action) {
@@ -19,14 +28,61 @@ async function withWriteLock(file, action) {
     throw error;
   }
   try {
+    await writeFile(lock + '/owner.json', JSON.stringify({ pid: process.pid, host: hostname() }), { flag: 'wx' });
     return await action();
   } finally {
+    await rm(lock + '/owner.json', { force: true });
     await rmdir(lock);
+  }
+}
+
+export async function recoverTree(file, confirmedInactive) {
+  if (confirmedInactive !== true) throw new Error('Recovery requires confirmation that the writer is inactive');
+  file = await canonicalPath(file);
+  const recoveryLock = file + '.queue-recovery-lock';
+  try {
+    await mkdir(recoveryLock);
+  } catch (error) {
+    if (error.code === 'EEXIST') throw new Error('Tree recovery is locked');
+    throw error;
+  }
+  try {
+    const lock = file + '.queue-write-lock';
+    const owner = await readJson(lock + '/owner.json', null);
+    if (!owner || owner.host !== hostname() || !Number.isSafeInteger(owner.pid) || owner.pid <= 0) {
+      throw new Error('Cannot verify the transaction owner; inspect the lock manually');
+    }
+    try {
+      process.kill(owner.pid, 0);
+    } catch (error) {
+      if (error.code !== 'ESRCH') throw error;
+      const entries = await readdir(lock);
+      if (entries.length !== 1 || entries[0] !== 'owner.json') {
+        throw new Error('Unexpected transaction lock contents; inspect manually');
+      }
+      await unlink(lock + '/owner.json');
+      await rmdir(lock);
+      return { recovered: true };
+    }
+    throw new Error('Transaction owner is still running');
+  } finally {
+    await rmdir(recoveryLock);
   }
 }
 
 function hash(value) {
   return createHash('sha256').update(value).digest('hex');
+}
+
+function canonicalJson(value) {
+  if (Array.isArray(value)) return '[' + value.map(canonicalJson).join(',') + ']';
+  if (value && typeof value === 'object') {
+    return '{' + Object.keys(value).sort()
+      .map(key => JSON.stringify(key) + ':' + canonicalJson(value[key])).join(',') + '}';
+  }
+  const encoded = JSON.stringify(value);
+  if (encoded === undefined) throw new Error('Operation identity must contain JSON values');
+  return encoded;
 }
 
 async function readJson(file, fallback) {
@@ -48,14 +104,15 @@ async function readRevision(file, text) {
   const state = await readJson(revisionPath(file), null);
   if (!state) return { revision: 0, sha: hash(text), operations: [] };
   const sha = hash(text);
-  if (state.sha === sha) return state;
-  if (state.previousSha === sha) {
-    return {
-      revision: state.previousRevision ?? state.revision - 1,
-      sha,
-      operations: state.operations,
-    };
+  if (state.pending) {
+    if (state.pending.sha === sha) return state.pending;
+    if (state.sha === sha) {
+      const { pending, ...previous } = state;
+      return previous;
+    }
+    throw new Error('File revision metadata does not match the tree');
   }
+  if (state.sha === sha) return state;
   throw new Error('File revision metadata does not match the tree');
 }
 
@@ -66,6 +123,7 @@ export async function claim(file, run, options = {}) {
   if (options.force) {
     throw new Error('Forced claim is unsafe; confirm the previous run is inactive and remove its claim manually');
   }
+  file = await canonicalPath(file);
   return withWriteLock(file, async () => {
     const lock = claimPath(file);
     try {
@@ -101,6 +159,7 @@ export async function claimTree(file, run, options = {}) {
 }
 
 export async function getRevision(file) {
+  file = await canonicalPath(file);
   const text = await readFile(file, 'utf8');
   return (await readRevision(file, text)).revision;
 }
@@ -109,6 +168,7 @@ export async function verifyClaim(file, run, expectedRevision) {
   if (typeof run !== 'string' || !run) {
     throw new Error('A run ID is required');
   }
+  file = await canonicalPath(file);
   const owner = await readJson(claimPath(file) + '/claim.json', null);
   if (owner?.run !== run) {
     throw new Error('Tree is not claimed by run: ' + run);
@@ -120,42 +180,52 @@ export async function verifyClaim(file, run, expectedRevision) {
   return { run, revision };
 }
 
-export async function mutateTree(file, run, expectedRevision, operationId, mutate) {
+export async function mutateTree(file, run, expectedRevision, operationId, mutate, operation) {
   if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
     throw new Error('A nonnegative integer revision is required');
   }
   if (typeof operationId !== 'string' || !operationId.trim()) {
     throw new Error('An operation ID is required');
   }
-  return withWriteLock(file, () => mutateLocked(file, run, expectedRevision, operationId, mutate));
+  file = await canonicalPath(file);
+  const fingerprint = operation === undefined ? null : hash(canonicalJson(operation));
+  return withWriteLock(file, () => mutateLocked(file, run, expectedRevision, operationId, mutate, fingerprint));
 }
 
-async function mutateLocked(file, run, expectedRevision, operationId, mutate) {
-  await verifyClaim(file, run, expectedRevision);
+async function mutateLocked(file, run, expectedRevision, operationId, mutate, fingerprint) {
+  await verifyClaim(file, run);
   const text = await readFile(file, 'utf8');
   const state = await readRevision(file, text);
-  if (operationId) {
-    const completed = state.operations.find(operation => operation.id === operationId);
-    if (completed) return { ...completed.result, replay: true, revision: state.revision };
+  const completed = state.operations.find(operation => operation.id === operationId);
+  if (completed) {
+    if (!fingerprint || !completed.fingerprint || completed.fingerprint !== fingerprint) {
+      throw new Error('Operation ID was already used for a different or unverifiable request');
+    }
+    if (expectedRevision !== completed.expectedRevision && expectedRevision !== state.revision) {
+      throw new Error('Stale file revision: expected ' + expectedRevision + ', found ' + state.revision);
+    }
+    return { text, ...completed.result, replay: true, revision: state.revision };
+  }
+  if (expectedRevision !== state.revision) {
+    throw new Error('Stale file revision: expected ' + expectedRevision + ', found ' + state.revision);
   }
 
   const document = parseMarkdown(text);
   const result = await mutate(document);
   const output = typeof result?.text === 'string' ? result.text : renderMarkdown(document);
   parseMarkdown(output);
-  if (output !== text) {
-    await atomicWrite(file, output);
-  }
   const nextState = {
     revision: state.revision + (output === text ? 0 : 1),
     sha: hash(output),
-    previousRevision: state.revision,
-    previousSha: state.sha,
     operations: [
       ...state.operations,
-      ...(operationId ? [{ id: operationId, result: { revision: state.revision + (output === text ? 0 : 1) } }] : []),
+      { id: operationId, fingerprint, expectedRevision, result: { revision: state.revision + (output === text ? 0 : 1) } },
     ],
   };
+  if (output !== text) {
+    await atomicWrite(revisionPath(file), JSON.stringify({ ...state, pending: nextState }));
+    await atomicWrite(file, output);
+  }
   await atomicWrite(revisionPath(file), JSON.stringify(nextState));
   return {
     text: output,
@@ -165,6 +235,7 @@ async function mutateLocked(file, run, expectedRevision, operationId, mutate) {
 }
 
 export async function release(file, run) {
+  file = await canonicalPath(file);
   return withWriteLock(file, async () => {
     const owner = await readJson(claimPath(file) + '/claim.json', null);
     if (!owner) {

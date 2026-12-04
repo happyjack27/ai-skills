@@ -2,9 +2,12 @@ import { readFile } from 'node:fs/promises';
 import { parseMarkdown } from './markdown.mjs';
 import { add, checkpoint, retire, unblock, wait } from './queue.mjs';
 import { ready } from './readiness.mjs';
-import { claimTree, getRevision, mutateTree, releaseTree, verifyClaim } from './queue-store.mjs';
+import { claimTree, getRevision, mutateTree, recoverTree, releaseTree, verifyClaim } from './queue-store.mjs';
 
 async function run([command, file, section, ...extra]) {
+  if (command === 'recover' && file && section === '--confirmed-inactive' && extra.length === 0) {
+    return recoverTree(file, true);
+  }
   if (command === 'claim' && file) {
     const runId = section;
     if (!runId) throw new Error('Usage: queue-cli.mjs claim <tree.md> <run-id>');
@@ -34,7 +37,7 @@ async function run([command, file, section, ...extra]) {
       input += chunk;
     }
     const request = JSON.parse(input);
-    const { run: runId, revision, operationId } = request;
+    const { run: runId, revision, operationId, ...operation } = request;
     if (!runId) throw new Error('A run ID is required');
     if (revision === undefined) throw new Error('An expected revision is required');
     return mutateTree(file, runId, revision, operationId, document => {
@@ -51,7 +54,7 @@ async function run([command, file, section, ...extra]) {
         document.todo = updated.todo;
         document.done = updated.done;
       }
-    });
+    }, { command, request: operation });
   }
   if (command === 'add' && file === undefined) {
     process.stdin.setEncoding('utf8');
@@ -95,7 +98,7 @@ async function run([command, file, section, ...extra]) {
     return { tasks: ready(todo) };
   }
 
-  throw new Error('Usage: queue-cli.mjs add|checkpoint|wait|unblock|retire [<tree.md>] < request.json | claim|verify-claim|revision|release <tree.md> [run-id] [revision] | read <tree.md> [Todo|Done] | ready <tree.md>');
+  throw new Error('Usage: queue-cli.mjs add|checkpoint|wait|unblock|retire [<tree.md>] < request.json | claim|verify-claim|revision|release <tree.md> [run-id] [revision] | recover <tree.md> --confirmed-inactive | read <tree.md> [Todo|Done] | ready <tree.md>');
 }
 
 try {

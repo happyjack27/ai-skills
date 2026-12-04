@@ -27,6 +27,11 @@
 | Handoffs | Give the worker the objective, scope, expected artifact, and acceptance check. Return the artifact link, verification evidence, unresolved issues, and next action. Persist the handoff so a resumed parent can consume it. |
 | Recovery | Use stable operation IDs for replayable mutations and keep a concise history of state changes. For an external action with uncertain outcome, check whether it happened before retrying. [Temporal durable execution](https://docs.temporal.io/durable-execution) and [activity idempotency](https://docs.temporal.io/activity-definition) |
 
+Atomic renames of a tree and its revision sidecar are not atomic together:
+journal the intended revision before replacing the tree, then reconcile using
+the tree hash. Confirm the lock owner is inactive before clearing a stale lock;
+PID checks are only meaningful within the same host and PID namespace.
+
 Build the checks and single-writer path first. Prototype resource permits
 once the dispatcher has real contention. Evaluate the existing Working Memory
 links and handoffs before choosing a new storage system.

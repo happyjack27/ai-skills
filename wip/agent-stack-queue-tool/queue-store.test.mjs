@@ -7,7 +7,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { add } from './queue.mjs';
-import { claimTree, getRevision, mutateTree, releaseTree, verifyClaim } from './queue-store.mjs';
+import { claimTree, getRevision, mutateTree, recoverTree, releaseTree, verifyClaim } from './queue-store.mjs';
 
 const tree = '# Example\n\n## Todo\n\n1. One <!-- id:one -->\n\n## Done\n';
 
@@ -29,6 +29,7 @@ async function testClaimFlow(file) {
   await rejects(mutateTree(file, 'run-a', undefined, 'op', () => {}), /revision is required/);
   await rejects(mutateTree(file, 'run-a', 0, undefined, () => {}), /operation ID is required/);
 
+  const identity = { command: 'add', task: 'two' };
   const mutated = await mutateTree(file, 'run-a', 0, 'op-1', document => {
     document.todo = add(document.todo, {
       anchor: 'one',
@@ -36,14 +37,14 @@ async function testClaimFlow(file) {
       position: 'next',
       task: { id: 'two', label: 'Two' },
     });
-  });
+  }, identity);
   equal(mutated.revision, 1);
   equal(mutated.replay, false);
   match(await readFile(file, 'utf8'), /Two/);
 
   const replay = await mutateTree(file, 'run-a', 1, 'op-1', () => {
     throw new Error('A replay must not execute');
-  });
+  }, identity);
   equal(replay.replay, true);
   equal(replay.revision, 1);
   await rejects(verifyClaim(file, 'run-a', 0), /Stale file revision/);
@@ -122,6 +123,7 @@ test('a concurrent process cannot write or release while a transaction is in pro
   await rejects(mutateTree(file, 'run-a', 0, 'second', () => {}), /transaction is locked/);
   await rejects(releaseTree(file, 'run-a'), /transaction is locked/);
   await rejects(claimTree(file, 'run-b'), /transaction is locked/);
+  await rejects(recoverTree(file, true), /still running/);
   const exited = once(child, 'exit');
   child.stdin.end('continue\n');
   const [code] = await exited;

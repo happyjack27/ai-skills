@@ -21,14 +21,14 @@ The checkpoint, wait, unblock, and retire functions are covered in
 rejection, retirement of children, Done parent paths, and separate-process CLI
 execution.
 
-Claim ownership and file revisions are covered in `queue-store.test.mjs`.
-The tests cover sequential claims, stale-owner and stale-revision rejection,
-operation replay, and a separate-process add mutation. They do not prove
-complete concurrency or crash recovery. A controlled concurrent-mutation probe
-against the same claim and revision originally returned two successes while
-only one task survived. The separate-process test now checks that a second
-write and release are rejected while the first write holds the transaction
-guard. Path aliases, interrupted transactions and claim reuse remain unverified.
+Claim ownership and file revisions are covered in `queue-store.test.mjs` and
+`acceptance.test.mjs`. They test competing processes, stale revisions,
+identical and conflicting operation-ID retries, symlink claims, hard-link
+rejection, live-owner recovery refusal, and process termination before and
+after the Markdown rename. Recovery requires explicit confirmation and a
+verifiable dead local owner. Claim run-ID reuse, power loss, other hosts,
+shared filesystems, and process termination during lock initialization or
+recovery remain unverified.
 
 `queue-markdown-cli.test.mjs` now tests checkpoint, wait, unblock, child and
 parent retirement, and read-back in separate processes, including persisted
@@ -36,11 +36,15 @@ links and rejection of malformed inputs. `markdown.test.mjs` covers JSON
 metadata round-trips and malformed metadata. The complete suite command below
 exited 0 after these changes.
 
-The stdio MCP server is covered in `mcp-server.test.mjs`. The fixture verifies
-initialization, tool discovery, and a claimed queue operation call.
+The stdio MCP server is covered in `mcp-server.test.mjs`. A test client performs
+queue operations, verifies persisted results, checks errors, and inspects
+checkpoint and retirement schemas. A standard MCP client and VS Code agent
+have not been tested.
 
 The in-memory fixture in `complex-work.test.mjs` covers part of the scenario;
-it does not exercise persisted checkpoints, a restart, or independent verification.
+`acceptance.test.mjs` now exercises persisted checkpoints, a new process after
+release, a waiting branch, interruption, both results and the final join. It has
+not yet been independently verified.
 
 `parallel-comparison.test.mjs` models scheduling; it does not run agents or
 measure wall time, cost, correctness of results, or a worker limit.
@@ -70,5 +74,27 @@ node --test wip/agent-stack-queue-tool/*.test.mjs
 ```
 
 The read-only CLI fixture exercises a blocked parallel branch, explicit
-independent work, and a join before dependent work. The complete acceptance
-fixture, concurrency recovery, and a VS Code MCP integration remain unverified.
+independent work, and a join before dependent work. Independent verification,
+power-loss recovery, and a VS Code MCP integration remain outstanding.
+
+## Fixed regression cases
+
+`acceptance.test.mjs` races four separate claim processes and six separate
+writes to one revision: one claim and one write succeed in each test. The tests
+also cover fixes for previously reproduced failures:
+
+- Retrying a committed operation with its original revision succeeds; reusing
+  its ID for a different request fails.
+- Retiring two children of an unnamed parent preserves one Done branch.
+- A symlink cannot bypass a claim; hard-linked trees are rejected.
+- A confirmed dead writer's lock can be recovered. Journaled commits reconcile
+  correctly when killed before or after the Markdown rename.
+- MCP schemas expose checkpoint fields and the required retirement result.
+
+The previously failing assertions are now normal tests, not TODOs. These race
+and crash-injection tests use separate processes.
+
+On 2026-12-04, two autonomous agents also raced for one isolated tree. Agent B
+claimed revision 0, added one task at revision 1, and released; agent A was
+rejected while B held the claim. The resulting tree contained only B's task.
+This is one claim/write scenario, not a crash, alias, or throughput benchmark.

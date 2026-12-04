@@ -111,8 +111,19 @@ The essentials:
 
 ### Adding a comment
 
-1. `Add-TfsWorkItemComment -Id ... -Text ...` — uses the dedicated comments endpoint (needs the
-   `6.0-preview.3` api-version on this server, already baked into the helper).
+1. Immediately before posting, read the item's recent discussion, including comments posted in
+   this session or an earlier pass. Use the comments endpoint with `6.0-preview.3`:
+   ```powershell
+   Invoke-TfsApi -RelativeUri "wit/workItems/$id/comments?`$top=10&order=desc" -ApiVersion "6.0-preview.3"
+   ```
+2. Compare the proposed update with those comments. If a recent comment already covers the
+   same progress, blockers, and next step, do not post a duplicate just to satisfy the weekly
+   update. Re-fetch before each post, including after resuming or starting another batch.
+3. If a recent comment needs a substantive correction, prefer editing the existing comment when
+   authorized and supported; otherwise ask before changing or deleting an existing comment.
+   Do not delete another person's comment or discard unique information.
+4. Only for a genuinely new update, call `Add-TfsWorkItemComment -Id ... -Text ...` — the helper
+   uses the dedicated comments endpoint with `6.0-preview.3`. Verify the saved comment afterward.
 
 ### Deleting a work item
 
@@ -215,9 +226,9 @@ renaming a variable, or correcting a typo unless they materially change scope, r
 
 ## Weekly Discussion Cadence
 
-**Add a weekly status comment to the main Project Backlog Item** (typically a milestone or umbrella PBI tracking a larger initiative like "HHMP Database Schema" or "DPW Migration Phase 2").
+**Keep the main Project Backlog Item's weekly status current** (typically a milestone or umbrella PBI tracking a larger initiative like "HHMP Database Schema" or "DPW Migration Phase 2").
 
-- **Frequency:** At least once per week
+- **Frequency:** At least once per week, unless an existing recent comment already covers the update
 - **Content:** A brief, conversational update on the most meaningful progress and next step;
   include a blocker or decision only when it matters
 - **Method:** `Add-TfsWorkItemComment -Id <main-pbi-id> -Text "..."`
@@ -244,7 +255,8 @@ This is especially valuable for long-running initiatives that span multiple spri
       rather than leaving it or the next one unparented too.
 - [ ] Every card is either pure Accela-Admin-console config or pure code/script work, never both —
       if a card's bullets mix "go configure X in Admin" with "edit this .js file", split it.
-- [ ] Added a weekly status comment to any long-running milestone/umbrella PBI at least once per week.
+- [ ] Kept weekly status current on each long-running milestone/umbrella PBI without duplicating an existing update.
+- [ ] Read recent discussion immediately before posting; skipped a duplicate or already-current update.
 - [ ] Product Backlog Item descriptions list stakeholders, relevant details (websites, server
       names, database names), and a clear end goal.
 - [ ] Product Backlog Items have Acceptance Criteria defining their definition of done.

@@ -5,22 +5,28 @@
 Run and record the relevant [verification checks](../verification.md) before
 retiring each task.
 
+1. Make claim-aware writes safe under concurrent and interrupted processes
+   1. Journal the Markdown and revision commit; make retries with the original operation ID safe
+   1. Handle stale transaction locks and ownership reuse safely; account for alternate paths to the same file
+   1. Race claims and writes, reject stale owners and revisions, and test recovery at commit boundaries
+1. Make persisted mutations safe for tasks without explicit IDs and preserve surrounding prose
+   1. Verify parent paths and results across repeated parses and prevent invalid mutations from corrupting the tree
+1. Verify and repair MCP interoperability
+   1. Exercise every operation and errors through an MCP client and a VS Code agent in a test project
+1. Run the full complex-work acceptance fixture and have it independently verified
+1. Compare actual single-agent and bounded parallel runs before enabling resource permits
+   1. Evaluate [worker permits and Working Memory handoffs](../coordination-notes.md)
+
 ## Done
 
-1. Compare single-agent and bounded parallel runs before enabling resource permits
-   - [bounded-run comparison fixture](../parallel-comparison.test.mjs)
-   - Evaluate [worker permits and Working Memory handoffs](../coordination-notes.md)
-1. Run the complex-work acceptance fixture and independently verify the result
-   - [interruption, wait, join, and independent work fixture](../complex-work.test.mjs)
-1. Expose the same operations as callable MCP tools
-   - [stdio MCP server](../mcp-server.mjs)
-   - [tool listing and call checks](../mcp-server.test.mjs)
-1. Add claim-aware writes
-   1. Check claim ownership and file revision before every mutation
-   1. Verify recovery from conflicting and interrupted writes
-1. Connect Markdown mutations to the JSON CLI
-   1. Exercise claim, read, add, checkpoint, wait, unblock, retire, and release end to end
-1. Implement JSON queue operations
+1. Reject overlapping writes and claim changes for the same path
+   - [Separate-process transaction guard check](../queue-store.test.mjs)
+   - `node --test wip/agent-stack-queue-tool/*.test.mjs` exited 0; crash recovery remains in Todo.
+1. Persist checkpoint and retirement results in Markdown
+   - [CLI lifecycle and invalid-input checks](../queue-markdown-cli.test.mjs)
+   - [Metadata round-trip checks](../markdown.test.mjs)
+   - `node --test wip/agent-stack-queue-tool/*.test.mjs` exited 0 after the persistence changes.
+1. Prototype JSON queue operations
    - [checkpoint, wait, unblock, and retire](../queue.mjs)
    - [CLI operation entry points](../queue-cli.mjs)
    - [focused operation checks](../queue-operations.test.mjs)

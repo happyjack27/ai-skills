@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { readFile, writeFile, rename, mkdir, rm } from 'node:fs/promises';
+import { readFile, writeFile, rename, mkdir, rm, rmdir } from 'node:fs/promises';
 import { parseMarkdown, renderMarkdown } from './markdown.mjs';
 
 function revisionPath(file) {
@@ -8,6 +8,21 @@ function revisionPath(file) {
 
 function claimPath(file) {
   return file + '.claim';
+}
+
+async function withWriteLock(file, action) {
+  const lock = file + '.queue-write-lock';
+  try {
+    await mkdir(lock);
+  } catch (error) {
+    if (error.code === 'EEXIST') throw new Error('Tree transaction is locked');
+    throw error;
+  }
+  try {
+    return await action();
+  } finally {
+    await rmdir(lock);
+  }
 }
 
 function hash(value) {
@@ -48,31 +63,37 @@ export async function claim(file, run, options = {}) {
   if (typeof run !== 'string' || !run.trim()) {
     throw new Error('A run ID is required');
   }
-  const lock = claimPath(file);
-  try {
-    await mkdir(lock);
-  } catch (error) {
-    if (error.code !== 'EEXIST') throw error;
-    const owner = await readJson(lock + '/claim.json', null);
-    if (owner?.run === run) {
-      return { run, owner: run, claimed: true };
-    }
-    if (!options.force) {
+  if (options.force) {
+    throw new Error('Forced claim is unsafe; confirm the previous run is inactive and remove its claim manually');
+  }
+  return withWriteLock(file, async () => {
+    const lock = claimPath(file);
+    try {
+      await mkdir(lock);
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      const owner = await readJson(lock + '/claim.json', null);
+      if (owner?.run === run) {
+        return { run, owner: run, claimed: true, revision: await getRevision(file) };
+      }
       throw new Error('Tree is claimed by run: ' + (owner?.run ?? 'unknown'));
     }
-    await rm(lock, { recursive: true, force: true });
-    await mkdir(lock);
-  }
 
-  const text = await readFile(file, 'utf8');
-  const state = await readRevision(file, text);
-  const claim = {
-    run,
-    claimedAt: new Date().toISOString(),
-    revision: state.revision,
-  };
-  await atomicWrite(lock + '/claim.json', JSON.stringify(claim));
-  return { run, owner: run, claimed: true, revision: state.revision };
+    try {
+      const text = await readFile(file, 'utf8');
+      const state = await readRevision(file, text);
+      const claim = {
+        run,
+        claimedAt: new Date().toISOString(),
+        revision: state.revision,
+      };
+      await atomicWrite(lock + '/claim.json', JSON.stringify(claim));
+      return { run, owner: run, claimed: true, revision: state.revision };
+    } catch (error) {
+      await rm(lock, { recursive: true, force: true });
+      throw error;
+    }
+  });
 }
 
 export async function claimTree(file, run, options = {}) {
@@ -100,6 +121,16 @@ export async function verifyClaim(file, run, expectedRevision) {
 }
 
 export async function mutateTree(file, run, expectedRevision, operationId, mutate) {
+  if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
+    throw new Error('A nonnegative integer revision is required');
+  }
+  if (typeof operationId !== 'string' || !operationId.trim()) {
+    throw new Error('An operation ID is required');
+  }
+  return withWriteLock(file, () => mutateLocked(file, run, expectedRevision, operationId, mutate));
+}
+
+async function mutateLocked(file, run, expectedRevision, operationId, mutate) {
   await verifyClaim(file, run, expectedRevision);
   const text = await readFile(file, 'utf8');
   const state = await readRevision(file, text);
@@ -111,6 +142,7 @@ export async function mutateTree(file, run, expectedRevision, operationId, mutat
   const document = parseMarkdown(text);
   const result = await mutate(document);
   const output = typeof result?.text === 'string' ? result.text : renderMarkdown(document);
+  parseMarkdown(output);
   if (output !== text) {
     await atomicWrite(file, output);
   }
@@ -133,15 +165,17 @@ export async function mutateTree(file, run, expectedRevision, operationId, mutat
 }
 
 export async function release(file, run) {
-  const owner = await readJson(claimPath(file) + '/claim.json', null);
-  if (!owner) {
-    throw new Error('Tree is not claimed');
-  }
-  if (owner && owner.run !== run) {
-    throw new Error('Cannot release tree claimed by run: ' + owner.run);
-  }
-  await rm(claimPath(file), { recursive: true, force: true });
-  return { run, released: true };
+  return withWriteLock(file, async () => {
+    const owner = await readJson(claimPath(file) + '/claim.json', null);
+    if (!owner) {
+      throw new Error('Tree is not claimed');
+    }
+    if (owner.run !== run) {
+      throw new Error('Cannot release tree claimed by run: ' + owner.run);
+    }
+    await rm(claimPath(file), { recursive: true });
+    return { run, released: true };
+  });
 }
 
 export async function releaseTree(file, run) {

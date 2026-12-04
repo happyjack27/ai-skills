@@ -3,7 +3,8 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { add } from './queue.mjs';
 import { claimTree, getRevision, mutateTree, releaseTree, verifyClaim } from './queue-store.mjs';
@@ -21,8 +22,12 @@ test('claim ownership and expected revision gate mutations', async () => {
 async function testClaimFlow(file) {
   const first = await claimTree(file, 'run-a');
   equal(first.revision, 0);
+  equal((await claimTree(file, 'run-a')).revision, 0);
   await rejects(verifyClaim(file, 'run-b', 0), /not claimed/);
   await rejects(claimTree(file, 'run-b'), /claimed by run/);
+  await rejects(claimTree(file, 'run-b', { force: true }), /Forced claim is unsafe/);
+  await rejects(mutateTree(file, 'run-a', undefined, 'op', () => {}), /revision is required/);
+  await rejects(mutateTree(file, 'run-a', 0, undefined, () => {}), /operation ID is required/);
 
   const mutated = await mutateTree(file, 'run-a', 0, 'op-1', document => {
     document.todo = add(document.todo, {
@@ -86,4 +91,42 @@ test('the CLI claim and file mutation sequence persists Markdown end to end', as
   result = runCli(['release', file, 'run-a']);
   equal(result.status, 0);
   await rm(directory, { recursive: true, force: true });
+});
+
+test('a concurrent process cannot write or release while a transaction is in progress', { timeout: 10000 }, async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'queue-race-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const file = join(directory, 'tree.md');
+  await writeFile(file, tree, 'utf8');
+  await claimTree(file, 'run-a');
+
+  const store = new URL('./queue-store.mjs', import.meta.url).href;
+  const queue = new URL('./queue.mjs', import.meta.url).href;
+  const script = `
+    import { mutateTree } from ${JSON.stringify(store)};
+    import { add } from ${JSON.stringify(queue)};
+    await mutateTree(process.argv[1], 'run-a', 0, 'first', async document => {
+      process.stdout.write('locked\\n');
+      await new Promise(resolve => process.stdin.once('data', resolve));
+      document.todo = add(document.todo, {
+        anchor: 'one', level: 'sibling', position: 'tail', task: { id: 'first', label: 'First' },
+      });
+    });
+  `;
+  const child = spawn(process.execPath, ['--input-type=module', '-e', script, file], {
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  t.after(() => { if (child.exitCode === null && child.signalCode === null) child.kill(); });
+  const [signal] = await once(child.stdout, 'data');
+  equal(signal.toString(), 'locked\n');
+  await rejects(mutateTree(file, 'run-a', 0, 'second', () => {}), /transaction is locked/);
+  await rejects(releaseTree(file, 'run-a'), /transaction is locked/);
+  await rejects(claimTree(file, 'run-b'), /transaction is locked/);
+  const exited = once(child, 'exit');
+  child.stdin.end('continue\n');
+  const [code] = await exited;
+  equal(code, 0);
+  match(await readFile(file, 'utf8'), /id:first/);
+  await rejects(mutateTree(file, 'run-a', 0, 'second', () => {}), /Stale file revision/);
+  await releaseTree(file, 'run-a');
 });

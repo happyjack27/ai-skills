@@ -22,20 +22,28 @@ rejection, retirement of children, Done parent paths, and separate-process CLI
 execution.
 
 Claim ownership and file revisions are covered in `queue-store.test.mjs`.
-The tests verify exclusive claims, stale-owner and stale-revision rejection,
-operation replay, reclaiming, and an end-to-end separate-process add mutation.
+The tests cover sequential claims, stale-owner and stale-revision rejection,
+operation replay, and a separate-process add mutation. They do not prove
+complete concurrency or crash recovery. A controlled concurrent-mutation probe
+against the same claim and revision originally returned two successes while
+only one task survived. The separate-process test now checks that a second
+write and release are rejected while the first write holds the transaction
+guard. Path aliases, interrupted transactions and claim reuse remain unverified.
+
+`queue-markdown-cli.test.mjs` now tests checkpoint, wait, unblock, child and
+parent retirement, and read-back in separate processes, including persisted
+links and rejection of malformed inputs. `markdown.test.mjs` covers JSON
+metadata round-trips and malformed metadata. The complete suite command below
+exited 0 after these changes.
 
 The stdio MCP server is covered in `mcp-server.test.mjs`. The fixture verifies
 initialization, tool discovery, and a claimed queue operation call.
 
-The complex interruption fixture is covered in `complex-work.test.mjs`. It
-checks independent work while a parallel branch waits, result collection,
-joining, and retirement.
+The in-memory fixture in `complex-work.test.mjs` covers part of the scenario;
+it does not exercise persisted checkpoints, a restart, or independent verification.
 
-The bounded-run comparison is covered in `parallel-comparison.test.mjs`. It
-records operation count and modeled wall steps, verifies the same candidate
-IDs, and rejects duplicate starts. It does not establish a default worker
-limit from a real agent benchmark.
+`parallel-comparison.test.mjs` models scheduling; it does not run agents or
+measure wall time, cost, correctness of results, or a worker limit.
 
 ## Complex-work acceptance fixture
 
@@ -62,5 +70,5 @@ node --test wip/agent-stack-queue-tool/*.test.mjs
 ```
 
 The read-only CLI fixture exercises a blocked parallel branch, explicit
-independent work, and a join before dependent work. Claim recovery, retirement,
-the complex fixture, and MCP have executable checks.
+independent work, and a join before dependent work. The complete acceptance
+fixture, concurrency recovery, and a VS Code MCP integration remain unverified.

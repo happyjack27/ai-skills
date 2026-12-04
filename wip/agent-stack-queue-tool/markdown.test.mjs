@@ -75,5 +75,23 @@ test('rejects malformed lists and annotations rather than guessing intent', () =
   assert.throws(() => parseMarkdown(wrap('1. First <!-- id:x -->\n1. Second <!-- id:x -->')), /Duplicate task ID/);
   assert.throws(() => parseMarkdown(wrap('1. First <!-- independent-of:a,a -->')), /Invalid independent-of/);
   assert.throws(() => parseMarkdown(wrap('1. First <!-- children:serial -->\n   - Child')), /declared list mode/);
+  assert.throws(() => parseMarkdown(wrap('1. First <!-- checkpoint:{bad} -->')), /Invalid checkpoint JSON/);
+  assert.throws(() => parseMarkdown(wrap('1. First <!-- checkpoint:{"nextAction":42} -->')), /Invalid checkpoint field/);
+  assert.throws(() => parseMarkdown(wrap('1. First <!-- result:null -->')), /Result must be/);
+  assert.throws(() => parseMarkdown(wrap('1. First <!-- result:"a" --> <!-- result:"b" -->')), /Duplicate result/);
   assert.throws(() => parseMarkdown('## Done\n## Todo'), /Expected one/);
+});
+
+test('checkpoint and result metadata round-trip safely through Markdown comments', () => {
+  const tree = parseMarkdown('## Todo\n1. Task <!-- id:task -->\n## Done\n');
+  tree.todo.tasks[0].checkpoint = {
+    nextAction: 'Check --> then <verify>\nContinue',
+    contextLinks: ['[notes](some--path.md)'],
+  };
+  tree.todo.tasks[0].result = '[result](some--path.md)';
+  const text = renderMarkdown(tree);
+  assert.deepEqual(parseMarkdown(text).todo.tasks[0].checkpoint, tree.todo.tasks[0].checkpoint);
+  assert.equal(parseMarkdown(text).todo.tasks[0].result, tree.todo.tasks[0].result);
+  assert.doesNotMatch(text, /some--path/);
+  assert.equal(renderMarkdown(parseMarkdown(text)), text);
 });

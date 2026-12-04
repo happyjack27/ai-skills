@@ -1,3 +1,5 @@
+import { validateCheckpoint, validateResult } from './markdown.mjs';
+
 function indexTasks(list, parent, index) {
   if (!['serial', 'parallel'].includes(list?.mode) || !Array.isArray(list.tasks)) {
     throw new Error('Expected a serial or parallel task list');
@@ -22,8 +24,8 @@ export function add(root, { anchor, level, position, task }) {
 
   const index = new Map();
   indexTasks(updated, null, index);
-  if (typeof task?.id !== 'string' || !task.id || index.has(task.id)) {
-    throw new Error('The new task needs a unique ID');
+  if (typeof task?.id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(task.id) || index.has(task.id)) {
+    throw new Error('The new task needs a valid, unique ID');
   }
   if (typeof task.label !== 'string' || !task.label.trim() || /[\r\n]/.test(task.label)) {
     throw new Error('The new task needs a single-line label');
@@ -104,11 +106,12 @@ export function checkpoint(root, options, id) {
     const state = {};
     if (Object.prototype.hasOwnProperty.call(request, 'result')) state.result = request.result;
     if (Object.prototype.hasOwnProperty.call(request, 'nextAction')) state.nextAction = request.nextAction;
-    if (Array.isArray(request.contextLinks)) state.contextLinks = [...request.contextLinks];
+    if (Object.prototype.hasOwnProperty.call(request, 'contextLinks')) state.contextLinks = request.contextLinks;
     if (Object.prototype.hasOwnProperty.call(request, 'externalAction')) state.externalAction = request.externalAction;
+    validateCheckpoint(state);
     task.checkpoint = {
       ...(task.checkpoint && typeof task.checkpoint === 'object' ? task.checkpoint : {}),
-      ...state,
+      ...structuredClone(state),
     };
   });
 }
@@ -120,8 +123,8 @@ export function wait(root, options, condition) {
   } else if (typeof condition === 'string' && request.condition === undefined) {
     request.condition = condition;
   }
-  if (typeof request.condition !== 'string' || !request.condition.trim()) {
-    throw new Error('A wait condition is required');
+  if (typeof request.condition !== 'string' || !request.condition.trim() || /[\r\n]/.test(request.condition)) {
+    throw new Error('A single-line wait condition is required');
   }
   return mutateTask(root, request.id, task => {
     task.waiting = request.condition.trim();
@@ -145,7 +148,6 @@ export function retire(todo, done, options, result) {
   if (!request.id) {
     throw new Error('A task ID is required');
   }
-
   const updatedTodo = structuredClone(todo);
   const updatedDone = structuredClone(done);
   if (updatedDone?.mode !== 'serial') {
@@ -163,6 +165,7 @@ export function retire(todo, done, options, result) {
   if (found.task.waiting) {
     throw new Error('Cannot retire waiting task: ' + request.id);
   }
+  validateResult(request.result);
 
   const ancestors = [];
   let parent = found.parent;

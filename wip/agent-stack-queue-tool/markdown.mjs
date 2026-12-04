@@ -1,6 +1,34 @@
 const ID = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
 const TASK_LINE = /^( *)(1\.|-) +(.+)$/;
-const METADATA = /\s+<!--\s*(id|independent-of|children):\s*(.*?)\s*-->/g;
+const METADATA = /\s+<!--\s*(id|independent-of|children|checkpoint|result):\s*(.*?)\s*-->/g;
+
+function validText(value) {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+export function validateResult(value) {
+  if (!validText(value)) {
+    throw new Error('Result must be a nonempty string');
+  }
+}
+
+export function validateCheckpoint(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)
+      || !Object.keys(value).length
+      || Object.keys(value).some(key => !['result', 'nextAction', 'contextLinks', 'externalAction'].includes(key))) {
+    throw new Error('Invalid checkpoint');
+  }
+  for (const [key, item] of Object.entries(value)) {
+    if (key === 'contextLinks' ? !Array.isArray(item) || !item.every(validText) : !validText(item)) {
+      throw new Error('Invalid checkpoint field: ' + key);
+    }
+  }
+}
+
+function metadataJson(value) {
+  return JSON.stringify(value).replace(/[<>&-]/g, character =>
+    '\\u' + character.charCodeAt(0).toString(16).padStart(4, '0'));
+}
 
 function walkLines(lines, visit) {
   let fence;
@@ -67,6 +95,22 @@ function parseTask(raw, section, lineNumber) {
     }
     task.children = { mode, tasks: [] };
     task.explicitChildren = true;
+  }
+  for (const key of ['checkpoint', 'result']) {
+    if (!metadata.has(key)) continue;
+    let value;
+    try {
+      value = JSON.parse(metadata.get(key));
+    } catch {
+      fail('Invalid ' + key + ' JSON');
+    }
+    try {
+      if (key === 'checkpoint') validateCheckpoint(value);
+      else validateResult(value);
+    } catch (error) {
+      fail(error.message);
+    }
+    task[key] = value;
   }
   return task;
 }
@@ -162,6 +206,14 @@ function renderList(list, indent, lines) {
     }
     if (task.children && (task.explicitChildren || !task.children.tasks.length)) {
       line += ' <!-- children:' + task.children.mode + ' -->';
+    }
+    if (task.checkpoint !== undefined) {
+      validateCheckpoint(task.checkpoint);
+      line += ' <!-- checkpoint:' + metadataJson(task.checkpoint) + ' -->';
+    }
+    if (task.result !== undefined) {
+      validateResult(task.result);
+      line += ' <!-- result:' + metadataJson(task.result) + ' -->';
     }
     lines.push(line);
     if (task.children) {

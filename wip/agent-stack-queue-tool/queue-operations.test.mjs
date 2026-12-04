@@ -60,7 +60,7 @@ test('retire rejects waiting tasks and the CLI performs operations separately', 
   const todo = list('serial', [task('waiting', { waiting: 'Access returns' })]);
   throws(() => retire(todo, list('serial', []), 'waiting', 'done'), /waiting task/);
 
-  const cli = fileURLToPath(new URL('./queue-cli.mjs', import.meta.url));
+  const cli = fileURLToPath(new URL('./raw-test-cli.mjs', import.meta.url));
   const result = spawnSync(process.execPath, [cli, 'wait'], {
     input: JSON.stringify({ tree: list('serial', [task('investigate')]), id: 'investigate', condition: 'Access returns' }),
     encoding: 'utf8',

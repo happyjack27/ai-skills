@@ -36,10 +36,12 @@ links and rejection of malformed inputs. `markdown.test.mjs` covers JSON
 metadata round-trips and malformed metadata. The complete suite command below
 exited 0 after these changes.
 
-The stdio MCP server is covered in `mcp-server.test.mjs`. A test client performs
-queue operations, verifies persisted results, checks errors, and inspects
-checkpoint and retirement schemas. A standard MCP client and VS Code agent
-have not been tested.
+The agent-facing stdio MCP server and CLI are covered in `agent-api.test.mjs`.
+The tests cover the simplified coordinator lifecycle, generated IDs, retries,
+schema validation, placement, parallel joins, and concurrent calls and
+processes. A standard MCP client and VS Code agent have not been tested.
+The raw test CLI exercises low-level store regression cases; it is not the
+agent-facing interface.
 
 The in-memory fixture in `complex-work.test.mjs` covers part of the scenario;
 `acceptance.test.mjs` now exercises persisted checkpoints, a new process after

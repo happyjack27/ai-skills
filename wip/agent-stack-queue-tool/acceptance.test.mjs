@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const cli = fileURLToPath(new URL('./queue-cli.mjs', import.meta.url));
+const cli = fileURLToPath(new URL('./raw-test-cli.mjs', import.meta.url));
 const store = new URL('./queue-store.mjs', import.meta.url).href;
 const initial = '## Todo\n1. Parent <!-- id:parent -->\n   - First <!-- id:first -->\n   - Second <!-- id:second -->\n## Done\n';
 

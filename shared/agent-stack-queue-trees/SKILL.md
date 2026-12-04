@@ -1,11 +1,11 @@
 ---
 name: agent-stack-queue-trees
-description: 'Use for per-agent Markdown Todo/Done trees across interruptions, blockers, resumptions, and parallel subtasks; find the experimental queue-cli.mjs, mcp-server.mjs, and queue_* task-tree tools.'
+description: 'Use for per-agent Markdown Todo/Done trees across interruptions, blockers, resumptions, and parallel subtasks; find the experimental queue-cli.mjs, mcp-server.mjs, and tree_* task-tree tools.'
 ---
 
 # Agent stack-queue trees
 
-Version 1.0.0
+Version 1.1.0
 
 ## Purpose
 
@@ -20,7 +20,7 @@ Use this as the canonical procedure for work ordering and handoffs. Keep the
 live trees with the work and durable knowledge in Working Memory or project
 notes. The operations below describe manual Markdown edits.
 
-For the optional Node.js CLI and MCP prototype, including `queue_*` tools,
+For the optional Node.js CLI and MCP prototype, including `tree_*` tools,
 request/response formats, setup, and recovery, read the
 [task-tree tool reference](../../wip/agent-stack-queue-tool/api-reference.md).
 It is experimental: do not use file mutations on valuable or shared trees
@@ -129,11 +129,11 @@ puts a separate task after the current task finishes, ahead of the backlog.
 
 ## Todo
 
-1. Diagnose integration failure ([context](integration-notes.md))
+1. Diagnose integration failure ([context](integration-notes.md)) <!-- id:diagnose -->
    1. Gather investigations
       - [Investigate service B](service-b.md) [waiting] Resume when access returns.
    1. Compare findings and verify the shared failure point
-1. Review unrelated documentation (independent of the diagnosis)
+1. Review unrelated documentation <!-- id:docs --> <!-- independent-of:diagnose -->
    1. Check examples
 
 ## Done

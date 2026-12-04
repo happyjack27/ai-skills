@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { readFile, writeFile, rename, mkdir, rm, rmdir, realpath, stat, unlink, readdir } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { parseMarkdown, renderMarkdown } from './markdown.mjs';
@@ -24,7 +24,11 @@ async function withWriteLock(file, action) {
   try {
     await mkdir(lock);
   } catch (error) {
-    if (error.code === 'EEXIST') throw new Error('Tree transaction is locked');
+    if (error.code === 'EEXIST') {
+      const conflict = new Error('Tree transaction is locked');
+      conflict.code = 'TREE_TRANSACTION_LOCKED';
+      throw conflict;
+    }
     throw error;
   }
   try {
@@ -33,6 +37,18 @@ async function withWriteLock(file, action) {
   } finally {
     await rm(lock + '/owner.json', { force: true });
     await rmdir(lock);
+  }
+}
+
+async function withCoordinatorLock(file, action) {
+  const deadline = Date.now() + 2000;
+  for (;;) {
+    try {
+      return await withWriteLock(file, action);
+    } catch (error) {
+      if (error.code !== 'TREE_TRANSACTION_LOCKED' || Date.now() >= deadline) throw error;
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
   }
 }
 
@@ -124,33 +140,84 @@ export async function claim(file, run, options = {}) {
     throw new Error('Forced claim is unsafe; confirm the previous run is inactive and remove its claim manually');
   }
   file = await canonicalPath(file);
-  return withWriteLock(file, async () => {
-    const lock = claimPath(file);
-    try {
-      await mkdir(lock);
-    } catch (error) {
-      if (error.code !== 'EEXIST') throw error;
-      const owner = await readJson(lock + '/claim.json', null);
-      if (owner?.run === run) {
-        return { run, owner: run, claimed: true, revision: await getRevision(file) };
-      }
-      throw new Error('Tree is claimed by run: ' + (owner?.run ?? 'unknown'));
-    }
+  return withWriteLock(file, () => claimLocked(file, run));
+}
 
-    try {
-      const text = await readFile(file, 'utf8');
-      const state = await readRevision(file, text);
-      const claim = {
-        run,
-        claimedAt: new Date().toISOString(),
-        revision: state.revision,
-      };
-      await atomicWrite(lock + '/claim.json', JSON.stringify(claim));
-      return { run, owner: run, claimed: true, revision: state.revision };
-    } catch (error) {
-      await rm(lock, { recursive: true, force: true });
-      throw error;
+async function claimLocked(file, run) {
+  const lock = claimPath(file);
+  try {
+    await mkdir(lock);
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    const owner = await readJson(lock + '/claim.json', null);
+    if (owner?.run === run) {
+      return { run, owner: run, claimed: true, revision: await getRevision(file) };
     }
+    throw new Error('Tree is claimed by run: ' + (owner?.run ?? 'unknown'));
+  }
+
+  try {
+    const text = await readFile(file, 'utf8');
+    const state = await readRevision(file, text);
+    const claim = {
+      run,
+      claimedAt: new Date().toISOString(),
+      revision: state.revision,
+    };
+    await atomicWrite(lock + '/claim.json', JSON.stringify(claim));
+    return { run, owner: run, claimed: true, revision: state.revision };
+  } catch (error) {
+    await rm(lock, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+// One request ID identifies one coordinator session, including open retries.
+export async function openCoordinator(file, requestId) {
+  if (typeof requestId !== 'string' || !requestId.trim()) {
+    throw new Error('A unique request ID is required');
+  }
+  file = await canonicalPath(file);
+  const run = 'coordinator-' + hash(requestId);
+  const operationId = 'open:' + requestId;
+  return withCoordinatorLock(file, async () => {
+    const text = await readFile(file, 'utf8');
+    const state = await readRevision(file, text);
+    const owner = await readJson(claimPath(file) + '/claim.json', null);
+    if (state.operations.some(operation => operation.id === 'request:' + requestId)) {
+      throw new Error('Request ID was already used for a mutation');
+    }
+    if (!owner && state.operations.some(operation => operation.id === operationId)) {
+      throw new Error('This coordinator request ID was already closed; use a new request ID');
+    }
+    // Validate before claiming, so invalid input does not leave a claim.
+    parseMarkdown(text);
+    await claimLocked(file, run);
+    const result = await mutateLocked(file, run, state.revision, operationId, document => {
+      const used = new Set();
+      function collect(list) {
+        for (const task of list.tasks) {
+          if (!task.temporaryId) used.add(task.id);
+          if (task.children) collect(task.children);
+        }
+      }
+      collect(document.todo);
+      collect(document.done);
+      function stabilize(list) {
+        for (const task of list.tasks) {
+          if (task.temporaryId) {
+            let id;
+            do { id = 'task-' + randomUUID(); } while (used.has(id));
+            used.add(id);
+            task.id = id;
+            delete task.temporaryId;
+          }
+          if (task.children) stabilize(task.children);
+        }
+      }
+      stabilize(document.todo);
+    }, hash(canonicalJson({ command: 'open', requestId })));
+    return { run, document: parseMarkdown(result.text), revision: result.revision, replay: result.replay };
   });
 }
 
@@ -190,6 +257,40 @@ export async function mutateTree(file, run, expectedRevision, operationId, mutat
   file = await canonicalPath(file);
   const fingerprint = operation === undefined ? null : hash(canonicalJson(operation));
   return withWriteLock(file, () => mutateLocked(file, run, expectedRevision, operationId, mutate, fingerprint));
+}
+
+// Read the tree and its revision under the same lock as writers.
+export async function readSnapshot(file, run) {
+  file = await canonicalPath(file);
+  return withCoordinatorLock(file, async () => {
+    if (run !== undefined) await verifyClaim(file, run);
+    const text = await readFile(file, 'utf8');
+    const state = await readRevision(file, text);
+    return { document: parseMarkdown(text), revision: state.revision };
+  });
+}
+
+// The coordinator owns the tree; select the current revision inside the
+// transaction instead of making the caller manage it.
+export async function mutateCurrent(file, run, operationId, mutate, operation) {
+  if (typeof operationId !== 'string' || !operationId.trim()) {
+    throw new Error('An operation ID is required');
+  }
+  if (operation === undefined) throw new Error('An operation identity is required');
+  file = await canonicalPath(file);
+  const fingerprint = hash(canonicalJson(operation));
+  return withCoordinatorLock(file, async () => {
+    await verifyClaim(file, run);
+    const text = await readFile(file, 'utf8');
+    const state = await readRevision(file, text);
+    if (operationId.startsWith('request:') &&
+        state.operations.some(entry => entry.id === 'open:' + operationId.slice('request:'.length))) {
+      throw new Error('Request ID was already used to open a coordinator');
+    }
+    const result = await mutateLocked(file, run, state.revision, operationId, mutate, fingerprint);
+    const document = parseMarkdown(result.text);
+    return { document, revision: result.revision, replay: result.replay };
+  });
 }
 
 async function mutateLocked(file, run, expectedRevision, operationId, mutate, fingerprint) {
@@ -236,16 +337,38 @@ async function mutateLocked(file, run, expectedRevision, operationId, mutate, fi
 
 export async function release(file, run) {
   file = await canonicalPath(file);
-  return withWriteLock(file, async () => {
+  return withWriteLock(file, () => releaseLocked(file, run));
+}
+
+async function releaseLocked(file, run) {
+  const owner = await readJson(claimPath(file) + '/claim.json', null);
+  if (!owner) {
+    throw new Error('Tree is not claimed');
+  }
+  if (owner.run !== run) {
+    throw new Error('Cannot release tree claimed by run: ' + owner.run);
+  }
+  await rm(claimPath(file), { recursive: true });
+  return { run, released: true };
+}
+
+export async function closeCoordinator(file, run) {
+  file = await canonicalPath(file);
+  return withCoordinatorLock(file, async () => {
     const owner = await readJson(claimPath(file) + '/claim.json', null);
-    if (!owner) {
-      throw new Error('Tree is not claimed');
+    if (owner) return releaseLocked(file, run);
+    try {
+      await stat(claimPath(file));
+      throw new Error('Claim owner metadata is missing; inspect the claim manually');
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
     }
-    if (owner.run !== run) {
-      throw new Error('Cannot release tree claimed by run: ' + owner.run);
-    }
-    await rm(claimPath(file), { recursive: true });
-    return { run, released: true };
+    const text = await readFile(file, 'utf8');
+    const state = await readRevision(file, text);
+    const opened = state.operations.some(operation =>
+      operation.id.startsWith('open:') && 'coordinator-' + hash(operation.id.slice(5)) === run);
+    if (!opened) throw new Error('Unknown coordinator session');
+    return { run, released: true, replay: true };
   });
 }
 

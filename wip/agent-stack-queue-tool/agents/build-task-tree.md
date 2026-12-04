@@ -24,12 +24,12 @@ retiring each task.
    - Verified the quick-start lifecycle on a disposable tree.
 1. Fix seven reproduced persistence, concurrency, and MCP schema defects
    - [CLI acceptance and process-interruption checks](../acceptance.test.mjs)
-   - [MCP operation and schema checks](../mcp-server.test.mjs)
+   - [MCP operation and schema checks](../agent-api.test.mjs)
    - [Live-owner recovery guard](../queue-store.test.mjs)
    - `node --test wip/agent-stack-queue-tool/*.test.mjs` exited 0 with no TODO tests.
 1. Exercise CLI lifecycle, same-path process races and MCP operation calls
    - [CLI acceptance checks](../acceptance.test.mjs)
-   - [MCP operation checks](../mcp-server.test.mjs)
+   - [MCP operation checks](../agent-api.test.mjs)
 1. Reject overlapping writes and claim changes for the same path
    - [Separate-process transaction guard check](../queue-store.test.mjs)
    - `node --test wip/agent-stack-queue-tool/*.test.mjs` exited 0; crash recovery remains in Todo.

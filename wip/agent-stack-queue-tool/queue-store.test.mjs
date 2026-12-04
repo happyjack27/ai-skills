@@ -69,7 +69,7 @@ test('the CLI claim and file mutation sequence persists Markdown end to end', as
   const directory = await mkdtemp(join(tmpdir(), 'queue-cli-store-'));
   const file = join(directory, 'tree.md');
   await writeFile(file, tree, 'utf8');
-  const cli = fileURLToPath(new URL('./queue-cli.mjs', import.meta.url));
+  const cli = fileURLToPath(new URL('./raw-test-cli.mjs', import.meta.url));
   const runCli = (args, input) => spawnSync(process.execPath, [cli, ...args], {
     input: input ? JSON.stringify(input) : undefined,
     encoding: 'utf8',

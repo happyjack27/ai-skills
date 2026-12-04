@@ -87,7 +87,7 @@ test('each serial placement is repeatable and preserves the original tree', () =
 test('a separate CLI process returns exactly the result of the queue function', () => {
   const tree = list('serial', [task('active')]);
   const request = { anchor: 'active', level: 'sibling', position: 'next', task: task('follow-up') };
-  const cli = fileURLToPath(new URL('./queue-cli.mjs', import.meta.url));
+  const cli = fileURLToPath(new URL('./raw-test-cli.mjs', import.meta.url));
   const result = spawnSync(process.execPath, [cli, 'add'], {
     input: JSON.stringify({ tree, ...request }),
     encoding: 'utf8',
@@ -98,7 +98,7 @@ test('a separate CLI process returns exactly the result of the queue function', 
 });
 
 test('the CLI exits nonzero for rejected insertions and emits no result', () => {
-  const cli = fileURLToPath(new URL('./queue-cli.mjs', import.meta.url));
+  const cli = fileURLToPath(new URL('./raw-test-cli.mjs', import.meta.url));
   const result = spawnSync(process.execPath, [cli, 'add'], {
     input: JSON.stringify({
       tree: list('serial', [task('active')]),

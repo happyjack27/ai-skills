@@ -96,6 +96,40 @@ also cover fixes for previously reproduced failures:
 The previously failing assertions are now normal tests, not TODOs. These race
 and crash-injection tests use separate processes.
 
+## Dispatch spike
+
+The dry-run-first dispatcher is in `dispatch.mjs` with CLI wrapper
+`dispatch-cli.mjs`. It opens and closes a named or file-addressed tree to obtain
+its Ready snapshot, so only `ready` candidates receive launch payloads.
+
+| Launcher | Spike result |
+| --- | --- |
+| Local Copilot CLI | Proven available command: `copilot -p "<task prompt>"`. No unattended launch is enabled by default. |
+| GitHub issue | A ready task can be represented by `gh issue create --title ... --body ... --assignee @copilot`. Issue/PR result mapping remains unverified. |
+| GitHub Actions | `gh workflow run agent-task.yml --ref main --json` can carry `{tree, taskId}`; the repository needs an actual workflow and input contract. |
+| MCP sampling | Unverified: support depends on client sampling/elicitation capabilities. |
+
+The spike is covered by `dispatch.test.mjs`. The default CLI mode emits launch
+payloads without executing them:
+
+The `launcherRegistry` in `dispatch.mjs` now resolves `local-cli`,
+`github-issue`, and `actions` implementations through `getLauncher(name)`.
+Dispatch intent is persisted through task `checkpoint.externalAction`.
+Recent `launching` or `dispatched` records suppress duplicate launch; failed
+or older-than-30-minute records permit a re-dispatch.
+Safety is dry-run by default. `--execute` requires
+`<!-- task-tree-dispatch:true -->`, dispatch plans exclude `verify` candidates,
+and `--concurrency <n>` caps the number of launch payloads.
+`--watch [--ticks <n>] [--interval <ms>]` polls Ready snapshots in bounded
+or continuous mode. `dispatch.test.mjs` verifies a bounded two-tick watch.
+`dispatch-cli.mjs --all-trees [--opt-in] [--watch]` aggregates Ready tasks
+from named trees and applies a global concurrency cap.
+
+```sh
+node wip/agent-stack-queue-tool-v2/dispatch-cli.mjs --file /absolute/path/tree.md
+node wip/agent-stack-queue-tool-v2/dispatch-cli.mjs --tree release-2026 --launcher local-cli --execute
+```
+
 On 2026-12-04, two autonomous agents also raced for one isolated tree. Agent B
 claimed revision 0, added one task at revision 1, and released; agent A was
 rejected while B held the claim. The resulting tree contained only B's task.

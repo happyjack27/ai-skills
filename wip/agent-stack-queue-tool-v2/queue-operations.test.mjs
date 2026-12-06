@@ -2,7 +2,7 @@ import { deepStrictEqual, equal, throws } from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { checkpoint, retire, unblock, wait } from './queue.mjs';
+import { addWaitFor, checkpoint, clearWaitFor, removeWaitFor, retire, unblock, wait, waitFor } from './queue.mjs';
 
 const task = (id, fields = {}) => ({ id, label: id, ...fields });
 const list = (mode, tasks) => ({ mode, tasks });
@@ -32,6 +32,56 @@ test('wait and unblock preserve task labels and clear the waiting marker', () =>
   equal(resumed.tasks[0].waiting, undefined);
   deepStrictEqual(resumed.tasks[0], task('investigate'));
   throws(() => wait(todo, { id: 'investigate', condition: ' ' }), /wait condition/);
+});
+
+test('waitFor names multiple dependencies and rejects cycles', () => {
+  const todo = list('serial', [
+    task('a'),
+    task('b'),
+    task('c'),
+  ]);
+  const blocked = waitFor(todo, { id: 'c', waitFor: ['a', 'b'] });
+  deepStrictEqual(blocked.tasks[2].waitFor, ['a', 'b']);
+  throws(() => waitFor(todo, { id: 'a', waitFor: ['a'] }), /itself/);
+  throws(() => waitFor(todo, { id: 'a', waitFor: ['missing'] }), /Unknown dependency/);
+
+  const cycle = waitFor(todo, { id: 'a', waitFor: ['b'] });
+  throws(() => waitFor(cycle, { id: 'b', waitFor: ['a'] }), /cycle/);
+  throws(() => waitFor(todo, { id: 'c', waitFor: ['a', 'a'] }), /distinct/);
+});
+
+test('dependencies can be added, removed and cleared dynamically', () => {
+  const todo = list('serial', [task('a'), task('b'), task('c')]);
+  const added = addWaitFor(todo, { id: 'c', waitFor: ['a', 'b'] });
+  deepStrictEqual(added.tasks[2].waitFor, ['a', 'b']);
+  const removed = removeWaitFor(added, { id: 'c', waitFor: ['a'] });
+  deepStrictEqual(removed.tasks[2].waitFor, ['b']);
+  const cleared = clearWaitFor(removed, { id: 'c' });
+  equal(cleared.tasks[2].waitFor, undefined);
+});
+
+test('dependencies carry required state, timeout and condition metadata', () => {
+  const todo = list('serial', [task('a'), task('b')]);
+  const blocked = waitFor(todo, {
+    id: 'b',
+    waitFor: ['a'],
+    requiredState: 'Done',
+    timeoutAt: '2026-12-31T00:00:00Z',
+    waitCondition: 'Publish window closes',
+  });
+  deepStrictEqual({
+    waitFor: blocked.tasks[1].waitFor,
+    waitState: blocked.tasks[1].waitState,
+    waitUntil: blocked.tasks[1].waitUntil,
+    waitCondition: blocked.tasks[1].waitCondition,
+  }, {
+    waitFor: ['a'],
+    waitState: 'Done',
+    waitUntil: '2026-12-31T00:00:00Z',
+    waitCondition: 'Publish window closes',
+  });
+  throws(() => waitFor(todo, { id: 'b', waitFor: ['a'], requiredState: 'Closed' }), /requiredState/);
+  throws(() => waitFor(todo, { id: 'b', waitFor: ['a'], timeoutAt: 'never' }), /waitUntil/);
 });
 
 test('retire moves one task to Done once and preserves parent paths and list modes', () => {

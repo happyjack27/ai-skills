@@ -45,6 +45,29 @@ test('reads linked tasks and annotations, keeping empty declared child groups fo
   assert.equal(renderMarkdown(tree), text);
 });
 
+test('round-trips multiple task dependencies', () => {
+  const text = '## Todo\n\n1. Publish <!-- id:publish --> <!-- wait-for:build,test -->\n\n## Done';
+  const tree = parseMarkdown(text);
+  assert.deepEqual(tree.todo.tasks[0].waitFor, ['build', 'test']);
+  assert.equal(renderMarkdown(tree), text);
+});
+
+test('round-trips cross-tree dependency references', () => {
+  const text = '## Todo\n\n1. Publish <!-- id:publish --> <!-- wait-for:tree:builds#task-1,tree:tests#task-2 -->\n\n## Done';
+  const tree = parseMarkdown(text);
+  assert.deepEqual(tree.todo.tasks[0].waitFor, ['tree:builds#task-1', 'tree:tests#task-2']);
+  assert.equal(renderMarkdown(tree), text);
+});
+
+test('round-trips dependency required state, timeout and condition', () => {
+  const text = '## Todo\n\n1. Publish <!-- id:publish --> <!-- wait-for:build --> <!-- wait-state:Done --> <!-- wait-until:2026-12-31T00:00:00Z --> <!-- wait-condition:Publish window closes -->\n\n## Done';
+  const tree = parseMarkdown(text);
+  assert.equal(tree.todo.tasks[0].waitState, 'Done');
+  assert.equal(tree.todo.tasks[0].waitUntil, '2026-12-31T00:00:00Z');
+  assert.equal(tree.todo.tasks[0].waitCondition, 'Publish window closes');
+  assert.equal(renderMarkdown(tree), text);
+});
+
 test('ignores fenced headings and lists while preserving those lines in place', () => {
   const fence = '```';
   const text = [

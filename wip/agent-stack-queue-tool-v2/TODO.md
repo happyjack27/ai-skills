@@ -16,10 +16,10 @@ Features are listed in priority order.
   per-tree agent instructions through MCP resources and generated Markdown
   (`INDEX.md`, one doc per tree). Coordinate through ordinary tree operations,
   not a separate coordination script.
-- [ ] **Tree management operations.** Add `tree_describe`, `tree_instruct`,
+- [x** **Tree management operations.** Add `tree_describe`, `tree_instruct`,
   `tree_retire`, name/description/instructions updates, listing, and safe
   retirement without deleting history.
-- [ ] Tests for naming collisions, listing, metadata updates, retirement,
+- [x] Tests for naming collisions, listing, metadata updates, retirement,
   and cross-tree references.
 
 ## 2. Proactive dispatch: the tool starts agents

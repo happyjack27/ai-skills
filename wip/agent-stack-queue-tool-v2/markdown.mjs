@@ -1,6 +1,7 @@
 const ID = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
+const CROSS_ID = /^tree:[a-z0-9][a-z0-9._-]{0,63}#[A-Za-z0-9][A-Za-z0-9_.-]*$/;
 const TASK_LINE = /^( *)(1\.|-) +(.+)$/;
-const METADATA = /\s+<!--\s*(id|independent-of|children|checkpoint|result):\s*(.*?)\s*-->/g;
+const METADATA = /\s+<!--\s*(id|independent-of|wait-for|wait-state|wait-until|wait-condition|children|checkpoint|result):\s*(.*?)\s*-->/g;
 
 function validText(value) {
   return typeof value === 'string' && value.trim().length > 0;
@@ -87,6 +88,27 @@ function parseTask(raw, section, lineNumber) {
       fail('Invalid independent-of list');
     }
     task.independentOf = references;
+  }
+  if (metadata.has('wait-for')) {
+    const references = metadata.get('wait-for').split(',').map((value) => value.trim()).filter(Boolean);
+    if (!references.length || !references.every((reference) => ID.test(reference) || CROSS_ID.test(reference)) || new Set(references).size !== references.length) {
+      fail('Invalid wait-for list');
+    }
+    task.waitFor = references;
+  }
+  if (metadata.has('wait-state')) {
+    if (metadata.get('wait-state') !== 'Done') fail('Invalid wait-state; required state must be Done');
+    task.waitState = 'Done';
+  }
+  if (metadata.has('wait-until')) {
+    const value = metadata.get('wait-until');
+    if (!Number.isFinite(Date.parse(value))) fail('Invalid wait-until timestamp');
+    task.waitUntil = value;
+  }
+  if (metadata.has('wait-condition')) {
+    const value = metadata.get('wait-condition');
+    if (!value.trim()) fail('Invalid wait-condition');
+    task.waitCondition = value.trim();
   }
   if (metadata.has('children')) {
     const mode = metadata.get('children');
@@ -204,6 +226,12 @@ function renderList(list, indent, lines) {
     if (task.independentOf?.length) {
       line += ' <!-- independent-of:' + task.independentOf.join(',') + ' -->';
     }
+    if (task.waitFor?.length) {
+      line += ' <!-- wait-for:' + task.waitFor.join(',') + ' -->';
+    }
+    if (task.waitState) line += ' <!-- wait-state:' + task.waitState + ' -->';
+    if (task.waitUntil) line += ' <!-- wait-until:' + task.waitUntil + ' -->';
+    if (task.waitCondition) line += ' <!-- wait-condition:' + task.waitCondition + ' -->';
     if (task.children && (task.explicitChildren || !task.children.tasks.length)) {
       line += ' <!-- children:' + task.children.mode + ' -->';
     }

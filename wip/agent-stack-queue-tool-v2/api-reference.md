@@ -18,6 +18,24 @@ The tool assigns persistent IDs to unnamed Todo tasks when opening the tree.
 Opening can therefore change the file. Do not edit the file or its sidecars
 outside the tool while using it.
 
+## Named trees and index
+
+Every tool that takes `file` also accepts `tree: "<name>"` instead (exactly
+one). A name resolves to `<TASK_TREES_DIR or ./trees>/<name>.md`; names are
+lowercase letters, digits, `.`, `_`, `-` (max 64). `tree_create` accepts an
+optional one-line `description` (stored as `<!-- tree-description: ... -->`).
+Each tree has three views: Todo, Done and Blocked. `tree_read` takes `section` `Todo`, `Done` or `Blocked`; Blocked lists the waiting tasks (with their conditions) still held in Todo, not a separate file section.
+`tree_create` also accepts per-agent `instructions` (stored as
+`<!-- tree-instructions:<JSON> -->`). `tree_describe` replaces the description,
+`tree_instruct` replaces the instructions, and `tree_retire` marks the tree
+retired without deleting its history.
+`tree_list` returns each tree's `name`, `description`, `instructions`, `claimed`,
+`retired`, `readyCount`, `blockedCount`, and `doneCount`.
+`tree_index` writes `<root>/INDEX.md` and `<root>/docs/<name>.md` with each
+tree's name, description, and agent instructions. The MCP server
+also serves `trees://index` and `trees://<name>` via `resources/list` and
+`resources/read`.
+
 ## Agent workflow
 
 1. Call `tree_ids` to generate request IDs, then `tree_create` for a new file
@@ -51,14 +69,22 @@ outcome of external actions before retrying them.
 | MCP tool | Additional arguments | Purpose |
 | --- | --- | --- |
 | `tree_ids` | `count?` (1–100, default 1) | Return `{ids: [...]}`; no side effects. |
-| `tree_create` | `file`, `requestId` | Create and open a new tree; retry with the same ID if the response is uncertain. |
+| `tree_create` | `file`, `requestId`, `description?`, `instructions?` | Create and open a new tree; retry with the same ID if the response is uncertain. |
+| `tree_describe` | `description` | Replace a named tree's description. |
+| `tree_instruct` | `instructions` | Replace the instructions given to agents working the named tree. |
+| `tree_retire` | - | Mark a tree retired without deleting it or its history. |
 | `tree_open` | `file`, `requestId` | Claim as the one coordinator; return run, Todo, revision and ready. Retry with the same ID if the response is uncertain. |
-| `tree_read` | `file`, `run`, `section?` (`Todo` or `Done`) | Return `{tree, revision, ready}` from one locked snapshot. |
-| `tree_add` | `parentId`, `label`, `before?`, `after?`, `childrenMode?`, `independentOf?` | Add a task and return its generated `id`. Use `parentId: null` for the root. |
+| `tree_read` | `file`, `run`, `section?` (`Todo`, `Done`, or `Blocked`) | Return `{tree, revision, ready}` from one locked snapshot. |
+| `tree_add` | `parentId`, `label`, `before?`, `after?`, `childrenMode?`, `independentOf?`, `waitFor?` | Add a task and return its generated `id`. Use `parentId: null` for the root. |
 | `tree_checkpoint` | `id`, at least one of `result`, `nextAction`, `contextLinks`, `externalAction` | Record resumable context. `contextLinks` is an array of strings. |
 | `tree_wait` | `id`, `condition` | Block a task until its condition is met. |
+| `tree_wait_for` | `id`, `waitFor`, `requiredState?`, `timeoutAt?`, `waitCondition?` | Wait until every named task reaches Done; optionally set a timeout and condition. |
+| `tree_wait_for_add` | `id`, `waitFor` | Add dependencies without replacing existing dependencies. |
+| `tree_wait_for_remove` | `id`, `waitFor` | Remove named dependencies. |
+| `tree_wait_for_clear` | `id` | Remove every dependency from a task. |
 | `tree_unblock` | `id` | Clear the wait after confirming the condition. |
 | `tree_complete` | `id`, `result` | Record the verified result and move a ready task to Done. Waiting, unfinished, and out-of-order tasks are rejected. |
+| `tree_done` | `id`, `result` | Agent-friendly alias for `tree_complete`. |
 | `tree_close` | `file`, `run` | Release the coordinator claim. |
 | `tree_recover` | `file`, `confirmedInactive: true` | Recover a transaction lock only after independently confirming its writer is inactive. |
 
@@ -69,6 +95,10 @@ creating a child list; an existing list's mode cannot be changed here.
 `independentOf` names preceding serial siblings that the new task can bypass
 if they are blocked; name **every** preceding unfinished sibling that can be
 passed. Other tasks remain ordered.
+
+The `Blocked` view includes `dependencyStatus` for each `waitFor` reference:
+`done` means the local or cross-tree task is in Done, `blocked` means it remains
+open, and `missing` means the cross-tree target file or task is unavailable.
 
 For example, after opening a tree, an MCP request might be:
 

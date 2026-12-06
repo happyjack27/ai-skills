@@ -135,6 +135,25 @@ test('default MCP interface validates arguments and exposes the compact coordina
   await new Promise(resolve => child.once('exit', resolve));
 });
 
+test('waitFor supports multiple dependencies and tree_done reports completion', async (t) => {
+  const file = await fixture(t, '## Todo\n\n## Done\n');
+  const call = (name, args) => callAgentTool('tree_' + name, { file, ...args });
+  const { run } = await call('open', { requestId: 'deps-session' });
+  const a = await call('add', { run, requestId: 'deps-a', parentId: null, label: 'A' });
+  const b = await call('add', { run, requestId: 'deps-b', parentId: null, label: 'B' });
+  const c = await call('add', { run, requestId: 'deps-c', parentId: null, label: 'C', waitFor: [a.id, b.id] });
+  assert.equal(c.ready.length, 1);
+  await call('done', { run, requestId: 'deps-done-a', id: a.id, result: 'A complete' });
+  let snapshot = await call('read', { run });
+  assert.deepEqual(snapshot.ready.map(task => task.id), [b.id]);
+  await call('done', { run, requestId: 'deps-done-b', id: b.id, result: 'B complete' });
+  snapshot = await call('read', { run });
+  assert.deepEqual(snapshot.ready.map(task => task.id), [c.id]);
+  await call('done', { run, requestId: 'deps-done-c', id: c.id, result: 'C complete' });
+  snapshot = await call('read', { run, section: 'Done' });
+  assert.equal(snapshot.tree.tasks.at(-1).result, 'C complete');
+});
+
 test('coordinator operations serialize concurrent calls and replay concurrent retries once', async (t) => {
   const file = await fixture(t, '## Todo\n## Done\n');
   const call = (name, args) => callAgentTool('tree_' + name, { file, ...args });

@@ -1,0 +1,36 @@
+{
+  "name": "agent-stack-task-trees",
+  "displayName": "Agent Task Trees",
+  "description": "Named Todo, Done and Blocked task-tree explorer.",
+  "version": "0.1.0",
+  "publisher": "ai-skills",
+  "engines": { "vscode": "^1.95.0" },
+  "categories": ["Other"],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/happyjack27/ai-skills.git"
+  },
+  "keywords": ["tasks", "agents", "todo", "ai"],
+  "activationEvents": [
+    "onView:agentTaskTrees"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "views": {
+      "explorer": [
+        {
+          "id": "agentTaskTrees",
+          "name": "Agent Task Trees"
+        }
+      ]
+    },
+    "commands": [
+      { "command": "agentTaskTrees.refresh", "title": "Agent Task Trees: Refresh" },
+      { "command": "agentTaskTrees.create", "title": "Agent Task Trees: Create" },
+      { "command": "agentTaskTrees.open", "title": "Agent Task Trees: Open" },
+      { "command": "agentTaskTrees.addTask", "title": "Agent Task Trees: Add Task" },
+      { "command": "agentTaskTrees.dispatchReady", "title": "Agent Task Trees: Dispatch Ready" }
+    ]
+  }
+}
